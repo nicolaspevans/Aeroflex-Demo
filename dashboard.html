@@ -1,0 +1,2501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aeroflex USA — Customer Service Dashboard</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a3a5c'/%3E%3Ctext x='16' y='22' font-family='Segoe UI,sans-serif' font-size='16' font-weight='700' fill='%23e8a020' text-anchor='middle'%3EAF%3C/text%3E%3C/svg%3E">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --brand: #1a3a5c;
+    --brand-light: #2563a8;
+    --accent: #e8a020;
+    --bg: #f0f4f8;
+    --card: #ffffff;
+    --border: #d1dbe8;
+    --text: #1e2d3e;
+    --muted: #607d99;
+    --green: #1a7a4a;
+    --red: #c0392b;
+    --row-alt: #f7fafd;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── Header ── */
+  header {
+    background: var(--brand);
+    color: #fff;
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  }
+  header .logo { display: flex; align-items: center; gap: 12px; }
+  header .logo img { height: 38px; }
+  header h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: .4px; }
+  header .tagline { font-size: .78rem; opacity: .7; }
+  .header-date { font-size: .82rem; opacity: .75; text-align: right; }
+
+  /* ── Refresh button ── */
+  #refreshBtn {
+    display: flex; align-items: center; gap: 7px;
+    padding: 8px 16px; border-radius: 7px; border: 1.5px solid rgba(255,255,255,.35);
+    background: rgba(255,255,255,.12); color: #fff; font-size: .82rem; font-weight: 600;
+    cursor: pointer; transition: all .18s; white-space: nowrap;
+  }
+  #refreshBtn:hover:not(:disabled) { background: rgba(255,255,255,.22); border-color: rgba(255,255,255,.6); }
+  #refreshBtn:disabled { opacity: .55; cursor: not-allowed; }
+  #refreshBtn.success { background: rgba(26,122,74,.55); border-color: #4ade80; }
+  #refreshBtn.error   { background: rgba(192,57,43,.45); border-color: #f87171; }
+  .server-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #6b7280;
+    display: inline-block; transition: background .3s;
+  }
+  .server-dot.live    { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+  .server-dot.offline { background: #f87171; }
+
+  /* ── Layout ── */
+  .main { max-width: 1400px; margin: 0 auto; padding: 24px 20px 40px; }
+
+  /* ── KPI cards ── */
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px,1fr)); gap: 16px; margin-bottom: 24px; }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  }
+  .kpi-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-bottom: 6px; }
+  .kpi-value { font-size: 1.8rem; font-weight: 700; color: var(--brand); line-height: 1; }
+  .kpi-sub { font-size: .78rem; color: var(--muted); margin-top: 4px; }
+  .kpi.clickable { cursor: pointer; transition: box-shadow .15s, border-color .15s; }
+  .kpi.clickable:hover { box-shadow: 0 3px 10px rgba(37,99,168,.18); border-color: var(--brand-light); }
+  .kpi.kpi-active { border-color: var(--brand-light); background: #e8f0fb; box-shadow: 0 0 0 2px var(--brand-light); }
+  .kpi.kpi-active .kpi-label { color: var(--brand); }
+  .kpi-filter-hint { font-size: .68rem; color: var(--brand-light); margin-top: 5px; opacity: .75; }
+
+  /* ── Panels ── */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 22px 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    margin-bottom: 24px;
+  }
+  .panel-title {
+    font-size: .85rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .7px; color: var(--brand); margin-bottom: 18px;
+    border-bottom: 2px solid var(--accent); padding-bottom: 8px; display: inline-block;
+  }
+
+  /* ── Filter bar ── */
+  .filter-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  .filter-group { display: flex; flex-direction: column; gap: 5px; min-width: 180px; flex: 1; }
+  .filter-group label { font-size: .75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  .filter-group select,
+  .filter-group input {
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 9px 12px; font-size: .9rem; color: var(--text);
+    background: #fff; outline: none;
+  }
+  .filter-group select:focus, .filter-group input:focus { border-color: var(--brand-light); }
+  .btn {
+    padding: 9px 20px; border-radius: 6px; font-size: .88rem; font-weight: 600;
+    cursor: pointer; border: none; transition: opacity .15s;
+  }
+  .btn:hover { opacity: .85; }
+  .btn-primary { background: var(--brand-light); color: #fff; }
+  .btn-secondary { background: var(--border); color: var(--text); }
+  .btn-reset { background: #f0f4f8; color: var(--muted); border: 1px solid var(--border); }
+
+  /* ── Results table ── */
+  .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+  .results-count { font-size: .83rem; color: var(--muted); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  thead th {
+    background: var(--brand); color: #fff; padding: 10px 14px;
+    text-align: left; font-size: .75rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .5px; white-space: nowrap;
+    cursor: pointer; user-select: none;
+  }
+  thead th:hover { background: var(--brand-light); }
+  thead th .sort-icon { margin-left: 4px; opacity: .5; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+  tbody tr:nth-child(even) { background: var(--row-alt); }
+  tbody tr:hover { background: #e8f0fb; }
+  tbody td { padding: 10px 14px; white-space: nowrap; }
+  .badge {
+    display: inline-block; padding: 2px 9px; border-radius: 20px;
+    font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+  }
+  .badge-uni { background: #dbeafe; color: #1e40af; }
+  .badge-spe { background: #dcfce7; color: #166534; }
+  .badge-ref { background: #fef3c7; color: #92400e; }
+  .badge-cen { background: #f3e8ff; color: #6b21a8; }
+  .amount { text-align: right; font-weight: 600; }
+  .amount-positive { color: var(--green); }
+  .detail-btn { background: none; border: 1px solid var(--brand-light); color: var(--brand-light); border-radius: 4px; padding: 2px 8px; font-size: .75rem; cursor: pointer; }
+  .detail-btn:hover { background: var(--brand-light); color: #fff; }
+
+  /* ── Expanded detail row ── */
+  .detail-row { background: #f0f7ff !important; }
+  .detail-row td { padding: 0 !important; }
+  .detail-inner { padding: 14px 20px; }
+  .line-items-table { width: 100%; border-collapse: collapse; font-size: .82rem; margin-top: 8px; }
+  .line-items-table th { background: #e3edf8; color: var(--brand); padding: 6px 10px; text-align: left; font-weight: 600; }
+  .line-items-table td { padding: 5px 10px; border-bottom: 1px solid #d9e6f2; }
+
+  /* ── Chart grid ── */
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 860px) { .chart-grid { grid-template-columns: 1fr; } }
+  .chart-box { position: relative; height: 280px; }
+
+  /* ── Tab nav ── */
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 2px solid var(--border); }
+  .tab {
+    padding: 9px 20px; font-size: .85rem; font-weight: 600; cursor: pointer;
+    border: none; background: none; color: var(--muted); border-radius: 6px 6px 0 0;
+    transition: all .15s;
+  }
+  .tab.active { background: var(--brand); color: #fff; }
+  .tab:hover:not(.active) { background: #e3edf8; color: var(--brand); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ── Ship date chip ── */
+  .ship-chip { font-size: .75rem; color: var(--muted); background: #f0f4f8; border-radius: 4px; padding: 1px 6px; }
+
+  /* ── Days-to-ship pill ── */
+  .days-pill { display:inline-block;min-width:54px;text-align:center;padding:3px 10px;border-radius:20px;font-weight:700;font-size:.8rem; }
+  .days-fast  { background:#dcfce7; color:#15803d; }
+  .days-mid   { background:#fef3c7; color:#b45309; }
+  .days-slow  { background:#fee2e2; color:#b91c1c; }
+
+  /* ── Split shipment card ── */
+  .split-card { border:1px solid var(--border); border-radius:8px; margin-bottom:14px; overflow:hidden; }
+  .split-card-header { background:#f0f4f8; padding:10px 16px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; }
+  .split-card-header:hover { background:#e3edf8; }
+  .split-card-body { display:none; padding:14px 16px; }
+  .split-card-body.open { display:block; }
+
+  /* ── Pagination ── */
+  .pagination { display:flex; align-items:center; justify-content:flex-end; gap:6px; margin-top:12px; flex-wrap:wrap; }
+  .pg-btn { padding:5px 12px; border-radius:5px; border:1px solid var(--border); background:#fff; color:var(--text); font-size:.82rem; cursor:pointer; transition:all .15s; }
+  .pg-btn:hover:not(:disabled) { background:var(--brand); color:#fff; border-color:var(--brand); }
+  .pg-btn:disabled { opacity:.4; cursor:not-allowed; }
+  .pg-btn.active { background:var(--brand); color:#fff; border-color:var(--brand); font-weight:700; }
+  .pg-info { font-size:.81rem; color:var(--muted); margin:0 4px; }
+
+  /* ── Home date filter ── */
+  .hf-bar { display:flex; align-items:center; gap:8px; margin-bottom:18px; }
+  .hf-seg { display:flex; gap:3px; background:var(--border); border-radius:8px; padding:3px; }
+  .hf-btn { padding:5px 16px; border:none; border-radius:6px; font-size:.8rem; font-weight:600; cursor:pointer; background:transparent; color:var(--muted); transition:all .15s; }
+  .hf-btn.active { background:#fff; color:var(--brand); box-shadow:0 1px 4px rgba(0,0,0,.15); }
+  .hf-btn:hover:not(.active) { color:var(--brand-light); }
+
+  /* ── No results ── */
+  .no-results { text-align: center; padding: 40px; color: var(--muted); font-size: .95rem; }
+
+  /* ── Footer ── */
+  footer { text-align: center; font-size: .75rem; color: var(--muted); padding: 16px; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div>
+      <h1>Aeroflex USA</h1>
+      <div class="tagline">Customer Service Dashboard</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:14px">
+    <div class="header-date" id="headerDate"></div>
+    <button id="refreshBtn" onclick="refreshFromServer()" title="Scan confirmation folder for new PDFs">
+      <span class="server-dot" id="serverDot"></span>
+      <span id="refreshLabel">🔄 Refresh</span>
+    </button>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('home')">🏠 Home</button>
+    <button class="tab" onclick="switchTab('search')">🔍 Search Confirmations</button>
+    <button class="tab" onclick="switchTab('daily')">📊 Daily Sales Comparison</button>
+    <button class="tab" onclick="switchTab('customer')">👥 Customer Analysis</button>
+    <button class="tab" onclick="switchTab('shipping')">🚚 Shipping</button>
+  </div>
+
+  <!-- Tab: Home -->
+  <div class="tab-content active" id="tab-home">
+    <div class="kpi-row" id="homeKPIs"></div>
+    <div class="hf-bar">
+      <span style="font-size:.78rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Show:</span>
+      <div class="hf-seg">
+        <button id="hfBtn-today"     class="hf-btn active" onclick="setHomeFilter('today')">Today</button>
+        <button id="hfBtn-yesterday" class="hf-btn"        onclick="setHomeFilter('yesterday')">Yesterday</button>
+        <button id="hfBtn-last7"     class="hf-btn"        onclick="setHomeFilter('last7')">Last 7 Days</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+
+      <!-- Orders Entered Today -->
+      <div class="panel" style="margin-bottom:0">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+          <div class="panel-title" style="margin-bottom:0" id="homeEnteredTitle">📋 Orders Entered Today</div>
+          <span id="homeDateLabel" style="font-size:.78rem;color:var(--muted)"></span>
+        </div>
+        <div class="table-wrap">
+          <table style="width:100%;border-collapse:collapse;font-size:.84rem">
+            <thead><tr>
+              <th style="background:var(--brand);color:#fff;padding:8px 12px;text-align:left;font-size:.73rem;text-transform:uppercase;letter-spacing:.5px">SO #</th>
+              <th style="background:var(--brand);color:#fff;padding:8px 12px;text-align:left;font-size:.73rem;text-transform:uppercase;letter-spacing:.5px">Customer</th>
+              <th style="background:var(--brand);color:#fff;padding:8px 12px;text-align:left;font-size:.73rem;text-transform:uppercase;letter-spacing:.5px">Cust PO</th>
+              <th style="background:var(--brand);color:#fff;padding:8px 12px;text-align:left;font-size:.73rem;text-transform:uppercase;letter-spacing:.5px">WH</th>
+              <th style="background:var(--brand);color:#fff;padding:8px 12px;text-align:right;font-size:.73rem;text-transform:uppercase;letter-spacing:.5px">Total</th>
+              <th style="background:var(--brand);color:#fff;padding:8px 12px;text-align:center;font-size:.73rem;text-transform:uppercase;letter-spacing:.5px">Lines</th>
+              <th style="background:var(--brand);color:#fff;padding:8px 4px"></th>
+            </tr></thead>
+            <tbody id="homeEnteredBody"></tbody>
+          </table>
+        </div>
+        <div id="homeEnteredTotal" style="display:none;text-align:right;padding:8px 14px 4px;font-size:.84rem;border-top:1px solid var(--border);margin-top:4px"></div>
+        <div id="homeNoEntered" class="no-results" style="display:none">No orders were entered today.</div>
+      </div>
+
+      <!-- Shipping Today -->
+      <div class="panel" style="margin-bottom:0">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+          <div class="panel-title" style="margin-bottom:0" id="homeShippingTitle">🚚 Shipping Today</div>
+          <span id="homeShipDateLabel" style="font-size:.78rem;color:var(--muted)"></span>
+        </div>
+        <div class="table-wrap">
+          <table style="width:100%;border-collapse:collapse;font-size:.84rem">
+            <thead><tr>
+              <th style="background:var(--brand);color:#fff;padding:8px 12px;text-align:left;font-size:.73rem;text-transform:uppercase;letter-spacing:.5px">SO #</th>
+              <th style="background:var(--brand);color:#fff;padding:8px 12px;text-align:left;font-size:.73rem;text-transform:uppercase;letter-spacing:.5px">Customer</th>
+              <th style="background:var(--brand);color:#fff;padding:8px 12px;text-align:left;font-size:.73rem;text-transform:uppercase;letter-spacing:.5px">Cust PO</th>
+              <th style="background:var(--brand);color:#fff;padding:8px 12px;text-align:left;font-size:.73rem;text-transform:uppercase;letter-spacing:.5px">WH</th>
+              <th style="background:var(--brand);color:#fff;padding:8px 12px;text-align:right;font-size:.73rem;text-transform:uppercase;letter-spacing:.5px">Total</th>
+              <th style="background:var(--brand);color:#fff;padding:8px 12px;text-align:center;font-size:.73rem;text-transform:uppercase;letter-spacing:.5px">Lines</th>
+              <th style="background:var(--brand);color:#fff;padding:8px 4px"></th>
+            </tr></thead>
+            <tbody id="homeShippingBody"></tbody>
+          </table>
+        </div>
+        <div id="homeShippingTotal" style="display:none;text-align:right;padding:8px 14px 4px;font-size:.84rem;border-top:1px solid var(--border);margin-top:4px"></div>
+        <div id="homeNoShipping" class="no-results" style="display:none">No orders are shipping today.</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Tab: Search -->
+  <div class="tab-content" id="tab-search">
+    <div class="panel">
+      <div class="panel-title">Search & Filter</div>
+      <div class="filter-row">
+        <div class="filter-group">
+          <label>Customer</label>
+          <select id="filterCustomer">
+            <option value="">All Customers</option>
+          </select>
+        </div>
+        <div class="filter-group" style="min-width:130px;max-width:160px">
+          <label>Year</label>
+          <select id="filterYear"><option value="">All</option></select>
+        </div>
+        <div class="filter-group" style="min-width:130px;max-width:160px">
+          <label>Month</label>
+          <select id="filterMonth">
+            <option value="">All</option>
+            <option value="1">January</option><option value="2">February</option>
+            <option value="3">March</option><option value="4">April</option>
+            <option value="5">May</option><option value="6">June</option>
+            <option value="7">July</option><option value="8">August</option>
+            <option value="9">September</option><option value="10">October</option>
+            <option value="11">November</option><option value="12">December</option>
+          </select>
+        </div>
+        <div class="filter-group" style="min-width:130px;max-width:160px">
+          <label>Day</label>
+          <select id="filterDay"><option value="">All</option></select>
+        </div>
+        <div class="filter-group" style="min-width:160px;max-width:220px">
+          <label>SO / PO Number</label>
+          <input type="text" id="filterPO" placeholder="e.g. SO-2605773 or 6951989">
+        </div>
+        <div style="display:flex;gap:8px;align-items:flex-end">
+          <button class="btn btn-primary" onclick="applyFilters()">Apply</button>
+          <button class="btn btn-reset" onclick="resetFilters()">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="results-header">
+        <div class="panel-title" style="margin-bottom:0">Confirmations</div>
+        <div class="results-count" id="resultsCount"></div>
+      </div>
+      <div class="table-wrap">
+        <table id="confirmTable">
+          <thead>
+            <tr>
+              <th onclick="sortTable('soNumber')">SO # <span class="sort-icon">↕</span></th>
+              <th onclick="sortTable('orderDate')">Order Date <span class="sort-icon">↕</span></th>
+              <th onclick="sortTable('customerName')">Customer <span class="sort-icon">↕</span></th>
+              <th onclick="sortTable('custPO')">Customer PO <span class="sort-icon">↕</span></th>
+              <th>Ship To</th>
+              <th onclick="sortTable('shipDate')">Ship Date <span class="sort-icon">↕</span></th>
+              <th>Warehouse</th>
+              <th onclick="sortTable('total')" style="text-align:right">Total <span class="sort-icon">↕</span></th>
+              <th>Lines</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="confirmBody"></tbody>
+        </table>
+        <div class="no-results" id="noResults" style="display:none">No confirmations match your filters.</div>
+      </div>
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </div>
+
+  <!-- Tab: Daily Sales -->
+  <div class="tab-content" id="tab-daily">
+    <div class="panel">
+      <div class="panel-title">Daily Sales by Customer</div>
+      <div class="filter-row" style="margin-bottom:18px">
+        <div class="filter-group" style="max-width:220px">
+          <label>Customer</label>
+          <select id="dailyFilterCustomer">
+            <option value="">All Customers</option>
+          </select>
+        </div>
+        <div class="filter-group" style="max-width:130px">
+          <label>Year</label>
+          <select id="dailyFilterYear"></select>
+        </div>
+        <div class="filter-group" style="max-width:160px">
+          <label>Month</label>
+          <select id="dailyFilterMonth">
+            <option value="">All Months</option>
+            <option value="1">January</option><option value="2">February</option>
+            <option value="3">March</option><option value="4">April</option>
+            <option value="5">May</option><option value="6">June</option>
+            <option value="7">July</option><option value="8">August</option>
+            <option value="9">September</option><option value="10">October</option>
+            <option value="11">November</option><option value="12">December</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;align-items:flex-end">
+          <button class="btn btn-primary" onclick="updateDailyChart()">Update</button>
+          <button id="priorYearBtn" class="btn btn-secondary" onclick="togglePriorYear()" title="Overlay prior year totals as a line">📅 Prior Year</button>
+        </div>
+      </div>
+      <div id="priorYearBanner" style="display:none;margin-bottom:12px;padding:6px 14px;background:#e8f0fb;border-radius:6px;font-size:.81rem;color:var(--brand);font-weight:600">
+        <span id="priorYearBannerText"></span>
+        <button onclick="togglePriorYear()" style="background:none;border:none;cursor:pointer;color:var(--brand-light);margin-left:8px;font-size:.82rem">✕ Remove</button>
+      </div>
+      <div class="chart-grid">
+        <div>
+          <div style="font-size:.8rem;font-weight:700;color:var(--brand);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">Daily Order Value ($)</div>
+          <div class="chart-box"><canvas id="dailyBarChart"></canvas></div>
+        </div>
+        <div>
+          <div style="font-size:.8rem;font-weight:700;color:var(--brand);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">Orders Per Day</div>
+          <div class="chart-box"><canvas id="dailyOrderCount"></canvas></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Daily Summary Table</div>
+      <div class="table-wrap">
+        <table id="dailySummaryTable">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Customer</th>
+              <th style="text-align:right"># Orders</th>
+              <th style="text-align:right">Total ($)</th>
+              <th style="text-align:right">Avg Order ($)</th>
+            </tr>
+          </thead>
+          <tbody id="dailySummaryBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Shipping -->
+  <div class="tab-content" id="tab-shipping">
+
+    <!-- KPI row -->
+    <div class="kpi-row" id="shipKPIs"></div>
+
+    <!-- Warehouse panel -->
+    <div class="panel">
+      <div class="panel-title">Orders by Warehouse</div>
+      <div class="chart-grid">
+        <div>
+          <div style="font-size:.8rem;font-weight:700;color:var(--brand);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">Order Count per Warehouse</div>
+          <div class="chart-box"><canvas id="warehouseChart"></canvas></div>
+        </div>
+        <div>
+          <div style="font-size:.8rem;font-weight:700;color:var(--brand);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">Warehouse Summary</div>
+          <div class="table-wrap" style="max-height:260px;overflow-y:auto">
+            <table>
+              <thead><tr><th>Warehouse</th><th style="text-align:right"># Orders</th><th style="text-align:right">Total Value</th><th>Customers</th></tr></thead>
+              <tbody id="warehouseSummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Days to Ship panel -->
+    <div class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <div class="panel-title" style="margin-bottom:0">Days to Ship</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <label style="font-size:.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Filter:</label>
+            <select id="dtsFilter" onchange="goShipPage(0)" style="border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:.83rem;color:var(--text);background:#fff">
+              <option value="">All</option>
+              <option value="0">Same Day (0 days)</option>
+              <option value="1">Next Day (1 day)</option>
+              <option value="2-3">Fast (2–3 days)</option>
+              <option value="4-7">Normal (4–7 days)</option>
+              <option value="8+">Slow (8+ days)</option>
+            </select>
+          </div>
+        </div>
+        <div id="shipWhFilterBar" style="display:none;align-items:center;gap:8px;padding:5px 12px;background:#e8f0fb;border-radius:20px;font-size:.82rem;font-weight:600;color:var(--brand)">
+          <span>📦 Showing:</span>
+          <span id="shipWhFilterLabel"></span>
+          <button onclick="clearWhFilter()" style="background:none;border:none;cursor:pointer;color:var(--brand-light);font-size:.85rem;padding:0 2px" title="Show all warehouses">✕ Clear</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="daysToShipTable">
+          <thead>
+            <tr>
+              <th onclick="sortShip('soNumber')">SO # <span class="sort-icon">⇅</span></th>
+              <th onclick="sortShip('customerName')">Customer <span class="sort-icon">⇅</span></th>
+              <th onclick="sortShip('orderDate')">Order Date <span class="sort-icon">⇅</span></th>
+              <th onclick="sortShip('shipDate')">Ship Date <span class="sort-icon">⇅</span></th>
+              <th onclick="sortShip('dts')" style="text-align:center">Days to Ship <span class="sort-icon">⇅</span></th>
+              <th onclick="sortShip('warehouse')">Warehouse <span class="sort-icon">⇅</span></th>
+              <th>Ship Instructions</th>
+            </tr>
+          </thead>
+          <tbody id="daysToShipBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="shipPagination"></div>
+    </div>
+
+    <!-- Split Shipments panel -->
+    <div class="panel">
+      <div class="panel-title">Split Shipments <span id="splitBadge" style="font-size:.78rem;font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0;margin-left:8px"></span></div>
+      <p style="font-size:.82rem;color:var(--muted);margin-bottom:14px">Orders sharing the same Customer PO number shipping from multiple warehouses.</p>
+      <div id="splitShipmentsList"></div>
+    </div>
+
+    <!-- TN Warehouse Recurring SKUs panel -->
+    <div class="panel">
+      <div class="panel-title">TN Warehouse — Recurring Split Shipment SKUs <span id="tnSkuBadge" style="font-size:.78rem;font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0;margin-left:8px"></span></div>
+      <p style="font-size:.82rem;color:var(--muted);margin-bottom:14px">SKUs fulfilled from the <code>301:TN</code> warehouse as part of a split shipment, ranked by how often they recur. High-frequency SKUs here signal products that should be stocked at other warehouses to avoid splits.</p>
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+        <input id="tnSkuSearch" type="text" placeholder="Filter by SKU or description…" oninput="renderTNSkus()"
+          style="padding:7px 12px;border:1px solid var(--border);border-radius:6px;font-size:.83rem;width:280px">
+        <span style="font-size:.8rem;color:var(--muted)" id="tnSkuCount"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="tnSkuTable">
+          <thead>
+            <tr>
+              <th onclick="sortTNSkus('item')" style="cursor:pointer">SKU <span id="tnSort_item">↕</span></th>
+              <th onclick="sortTNSkus('desc')" style="cursor:pointer">Description <span id="tnSort_desc">↕</span></th>
+              <th onclick="sortTNSkus('po_count')" style="cursor:pointer;text-align:right">Split POs <span id="tnSort_po_count">↓</span></th>
+              <th onclick="sortTNSkus('so_count')" style="cursor:pointer;text-align:right">SOs <span id="tnSort_so_count">↕</span></th>
+              <th onclick="sortTNSkus('total_qty')" style="cursor:pointer;text-align:right">Total Qty <span id="tnSort_total_qty">↕</span></th>
+              <th onclick="sortTNSkus('last_seen')" style="cursor:pointer;text-align:right">Last Seen <span id="tnSort_last_seen">↕</span></th>
+            </tr>
+          </thead>
+          <tbody id="tnSkuBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Tab: Customer Analysis -->
+  <div class="tab-content" id="tab-customer">
+    <div class="panel">
+      <div class="panel-title">Customer Overview</div>
+      <div class="chart-grid">
+        <div>
+          <div style="font-size:.8rem;font-weight:700;color:var(--brand);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">Sales by Customer (%)</div>
+          <div class="chart-box"><canvas id="customerPieChart"></canvas></div>
+        </div>
+        <div>
+          <div style="font-size:.8rem;font-weight:700;color:var(--brand);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">Total Sales by Customer ($)</div>
+          <div class="chart-box"><canvas id="customerBarChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Customer Summary</div>
+      <div class="table-wrap">
+        <table id="customerSummaryTable">
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Customer Code</th>
+              <th style="text-align:right"># Orders</th>
+              <th style="text-align:right">Total ($)</th>
+              <th style="text-align:right">Avg Order ($)</th>
+              <th style="text-align:right">Largest Order ($)</th>
+            </tr>
+          </thead>
+          <tbody id="customerSummaryBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>Aeroflex USA, Inc. &mdash; 282 Industrial Park Road, Sweetwater, TN 37874 &mdash; 423-337-2493 &mdash; orders@aeroflexusa.com</footer>
+
+<script>
+// ════════════════════════════════════════════
+//  DATA  — extracted from PDF confirmations
+// ════════════════════════════════════════════
+let CONFIRMATIONS = [
+  {
+    soNumber: "SO-2605326", csrep: "NHODGE",
+    orderDate: "2026-05-05",
+    custCode: "UNI170", custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6943727-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n2899 Powers Ave, Bay 5\nJacksonville, FL 32207",
+    payTerms: "2% 30, Net 45", shipDate: "2026-05-07", warehouse: "315:ORL",
+    shipInstructions: "NH, PPD",
+    total: 3292.27,
+    lines: [
+      { item: "ADH-1PBT-BLK (42020100)", desc: "BLACK ADHESIVE-1 PINT (24/CT) #41012", qty: 2, uom: "CT", unitPrice: 357.48, disc: 0, extended: 714.96 },
+      { item: "508-AC7810 (31010073)", desc: "TUBE-7/8\" X 1\" (120 FT)", qty: 1, uom: "CT", unitPrice: 208.56, disc: 0, extended: 208.56 },
+      { item: "300-AC3812 (31010021)", desc: "TUBE-3/8\" X 1/2\" (528 FT)", qty: 1, uom: "CT", unitPrice: 232.32, disc: 0, extended: 232.32 },
+      { item: "310-AC11812 (31010026)", desc: "TUBE-1 1/8\" X 1/2\" (216 FT)", qty: 1, uom: "CT", unitPrice: 143.208, disc: 0, extended: 143.21 },
+      { item: "312-AC13812 (31010027)", desc: "TUBE-1 3/8\" X 1/2\" (174 FT)", qty: 8, uom: "CT", unitPrice: 127.368, disc: 0, extended: 1018.94 },
+      { item: "502-AC1210 (31010070)", desc: "TUBE-1/2\" X 1\" (120 FT)", qty: 2, uom: "CT", unitPrice: 172.08, disc: 0, extended: 344.16 },
+      { item: "304-AC5812 (31010023)", desc: "TUBE-5/8\" X 1/2\" (378 FT)", qty: 1, uom: "CT", unitPrice: 189.378, disc: 0, extended: 189.38 },
+      { item: "410-AC11834 (31010050)", desc: "TUBE-1 1/8\" X 3/4\" (120 FT)", qty: 2, uom: "CT", unitPrice: 142.2, disc: 0, extended: 284.40 },
+      { item: "518-AC21810 (31010078)", desc: "TUBE-2 1/8\" X 1\" (48 FT)", qty: 1, uom: "CT", unitPrice: 156.336, disc: 0, extended: 156.34 }
+    ]
+  },
+  {
+    soNumber: "SO-2605327", csrep: "NHODGE",
+    orderDate: "2026-05-05",
+    custCode: "UNI170", custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6943727-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n2899 Powers Ave, Bay 5\nJacksonville, FL 32207",
+    payTerms: "2% 30, Net 45", shipDate: "2026-05-07", warehouse: "301:TN",
+    shipInstructions: "NH - PPD/SPLIT - SO-2605326, PPD",
+    total: 683.55,
+    lines: [
+      { item: "632-AC38112 (31010111)", desc: "TUBE-3/8\" X 1 1/2\" (72 FT)", qty: 1, uom: "CT", unitPrice: 270.936, disc: 0, extended: 270.94 },
+      { item: "636-AC78112 (31010115)", desc: "TUBE-7/8\" X 1 1/2\" (48 FT)", qty: 2, uom: "CT", unitPrice: 206.304, disc: 0, extended: 412.61 }
+    ]
+  },
+  {
+    soNumber: "SO-2605595", csrep: "RGIVENS",
+    orderDate: "2026-05-11",
+    custCode: "UNI170", custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6947990-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n772 Clark Place\nColorado Springs, CO 80915",
+    payTerms: "2% 30, Net 45", shipDate: "2026-05-12", warehouse: "301:TN",
+    shipInstructions: "RM - UPS GROUND, PPD&ADD",
+    total: 47.66,
+    lines: [
+      { item: "P-TRAP 11810S (37010172)", desc: "SUCTION LINE-1 1/8\" X 1\"", qty: 1, uom: "EA", unitPrice: 7.397, disc: 0, extended: 7.40 },
+      { item: "EL13810LR (37010037)", desc: "ELBOW LR/SW-1-3/8\" X 1\"", qty: 4, uom: "EA", unitPrice: 7.041, disc: 0, extended: 28.16 },
+      { item: "EL11810LR (37010035)", desc: "ELBOW LR/SW-1-1/8\" X 1\"", qty: 2, uom: "EA", unitPrice: 6.052, disc: 0, extended: 12.10 }
+    ]
+  },
+  {
+    soNumber: "SO-2605605", csrep: "NHODGE",
+    orderDate: "2026-05-11",
+    custCode: "UNI170", custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6948207-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n2233 B Interstate N. Dr.\nCharlotte, NC 28206",
+    payTerms: "2% 30, Net 45", shipDate: "2026-05-18", warehouse: "301:TN",
+    shipInstructions: "NH, PPD",
+    total: 13904.88,
+    lines: [
+      { item: "632-AC38112 (31010111)", desc: "TUBE-3/8\" X 1 1/2\" (72 FT)", qty: 10, uom: "CT", unitPrice: 253.512, disc: 0, extended: 2535.12 },
+      { item: "633-AC12112 (31010112)", desc: "TUBE-1/2\" X 1 1/2\" (72 FT)", qty: 25, uom: "CT", unitPrice: 259.704, disc: 0, extended: 6492.60 },
+      { item: "634-AC58112 (31010113)", desc: "TUBE-5/8\" X 1 1/2\" (48 FT)", qty: 5, uom: "CT", unitPrice: 178.272, disc: 0, extended: 891.36 },
+      { item: "636-AC78112 (31010115)", desc: "TUBE-7/8\" X 1 1/2\" (48 FT)", qty: 6, uom: "CT", unitPrice: 192.816, disc: 0, extended: 1156.90 },
+      { item: "637-AC118112 (31010116)", desc: "TUBE-1 1/8\" X 1 1/2\" (48 FT)", qty: 5, uom: "CT", unitPrice: 199.248, disc: 0, extended: 996.24 },
+      { item: "638-AC138112 (31010117)", desc: "TUBE-1 3/8\" X 1 1/2\" (36 FT)", qty: 4, uom: "CT", unitPrice: 157.50, disc: 0, extended: 630.00 },
+      { item: "639-AC158112 (31010118)", desc: "TUBE-1 5/8\" X 1 1/2\" (36 FT)", qty: 12, uom: "CT", unitPrice: 161.208, disc: 0, extended: 1934.50 },
+      { item: "Volume Discount (99601)", desc: "5% DISCOUNT ON 50+ CTNS", qty: null, uom: "", unitPrice: null, disc: 0, extended: -731.84 }
+    ]
+  },
+  {
+    soNumber: "SO-2605844", csrep: "SMCGAUGHEY",
+    orderDate: "2026-05-15",
+    custCode: "UNI170", custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6952029-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n2021 Laredo Street\nCorpus Christi, TX 78405",
+    payTerms: "2% 30, Net 45", shipDate: "2026-05-19", warehouse: "319:HOU",
+    shipInstructions: "SM, PPD",
+    total: 10196.81,
+    lines: [
+      { item: "304-AC5812", desc: "TUBE-5/8\" X 1/2\" (378 FT)", qty: 1, uom: "CT", unitPrice: 237.006, disc: 0, extended: 237.01 },
+      { item: "308-AC7812", desc: "TUBE-7/8\" X 1/2\" (288 FT)", qty: 1, uom: "CT", unitPrice: 201.60, disc: 0, extended: 201.60 },
+      { item: "310-AC11812", desc: "TUBE-1 1/8\" X 1/2\" (216 FT)", qty: 1, uom: "CT", unitPrice: 168.912, disc: 0, extended: 168.91 },
+      { item: "510-AC11810", desc: "TUBE-1 1/8\" X 1\" (90 FT)", qty: 12, uom: "CT", unitPrice: 229.95, disc: 0, extended: 2759.40 },
+      { item: "512-AC13810", desc: "TUBE-1 3/8\" X 1\" (72 FT)", qty: 12, uom: "CT", unitPrice: 212.904, disc: 0, extended: 2554.85 },
+      { item: "514-AC15810", desc: "TUBE-1 5/8\" X 1\" (72 FT)", qty: 8, uom: "CT", unitPrice: 236.232, disc: 0, extended: 1889.86 },
+      { item: "518-AC21810", desc: "TUBE-2 1/8\" X 1\" (48 FT)", qty: 8, uom: "CT", unitPrice: 189.408, disc: 0, extended: 1515.26 },
+      { item: "M903-ACS1243 S2S", desc: "SHEET-4' X 3' X 1/2\" (144 SQ.FT)", qty: 6, uom: "CT", unitPrice: 234.432, disc: 0, extended: 1406.59 },
+      { item: "Volume Discount (99601)", desc: "Volume/Conversion Discount", qty: null, uom: "", unitPrice: null, disc: 0, extended: -536.67 }
+    ]
+  },
+  {
+    soNumber: "SO-2605846", csrep: "SMCGAUGHEY",
+    orderDate: "2026-05-15",
+    custCode: "UNI170", custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6952029-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n2021 Laredo Street\nCorpus Christi, TX 78405",
+    payTerms: "2% 30, Net 45", shipDate: "2026-05-20", warehouse: "301:TN",
+    shipInstructions: "SM, PPD",
+    total: 1702.67,
+    lines: [
+      { item: "632-AC38112", desc: "TUBE-3/8\" X 1 1/2\" (72 FT)", qty: 1, uom: "CT", unitPrice: 312.696, disc: 0, extended: 312.70 },
+      { item: "633-AC12112", desc: "TUBE-1/2\" X 1 1/2\" (72 FT)", qty: 2, uom: "CT", unitPrice: 320.688, disc: 0, extended: 641.38 },
+      { item: "634-AC58112", desc: "TUBE-5/8\" X 1 1/2\" (48 FT)", qty: 2, uom: "CT", unitPrice: 219.984, disc: 0, extended: 439.97 },
+      { item: "639-AC158112", desc: "TUBE-1 5/8\" X 1 1/2\" (36 FT)", qty: 2, uom: "CT", unitPrice: 199.116, disc: 0, extended: 398.23 },
+      { item: "Volume Discount (99601)", desc: "Volume/Conversion Discount", qty: null, uom: "", unitPrice: null, disc: 0, extended: -89.61 }
+    ]
+  },
+  {
+    soNumber: "SO-2605773", csrep: "LBUSCHER",
+    orderDate: "2026-05-15",
+    custCode: "SPE120",
+    custId: "11097",
+    customerName: "Specialty Distribution Group (Specialty Products & Insulation)",
+    custPO: "30334365",
+    billTo: "Specialty Distribution Group, LLC\n2101 Rexford Road, Suite 300E\nCharlotte, NC 28211",
+    shipTo: "Crimson Insulation Co. Inc.\n12033 Highway 82 East\nDuncanville, AL 35456",
+    payTerms: "2% EOAP",
+    shipDate: "2026-05-18",
+    warehouse: "301:TN",
+    shipInstructions: "LB - SHIP W/SO-2605774, PPD",
+    total: 801.84,
+    lines: [
+      { item: "532-AC41810 (31010085)", desc: "TUBE-4 1/8\" X 1\" (24 FT)", qty: 5, uom: "CT", unitPrice: 160.368, disc: 0, extended: 801.84 }
+    ]
+  },
+  {
+    soNumber: "SO-2605774", csrep: "LBUSCHER",
+    orderDate: "2026-05-15",
+    custCode: "SPE120",
+    custId: "11097",
+    customerName: "Specialty Distribution Group (Specialty Products & Insulation)",
+    custPO: "30334366",
+    billTo: "Specialty Distribution Group, LLC\n2101 Rexford Road, Suite 300E\nCharlotte, NC 28211",
+    shipTo: "Crimson Insulation Co. Inc.\n12033 Highway 82 East\nDuncanville, AL 35456",
+    payTerms: "2% EOAP",
+    shipDate: "2026-05-18",
+    warehouse: "301:TN",
+    shipInstructions: "LB - SHIP W/SO-2605773, PPD",
+    total: 2313.97,
+    lines: [
+      { item: "520-AC23810 (31010079)", desc: "TUBE-2 3/8\" X 1\" (36 FT)", qty: 17, uom: "CT", unitPrice: 136.116, disc: 0, extended: 2313.97 }
+    ]
+  },
+  {
+    soNumber: "SO-2605827", csrep: "LBUSCHER",
+    orderDate: "2026-05-15",
+    custCode: "UNI170",
+    custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6951989-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n6150 Valley View\nBuena Park, CA 90620",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-19",
+    warehouse: "302:CAF",
+    shipInstructions: "LB, PPD",
+    total: 12179.53,
+    lines: [
+      { item: "500-AC3810 (31010069)", desc: "TUBE-3/8\" X 1\" (138 FT)", qty: 8, uom: "CT", unitPrice: 204.654, disc: 0, extended: 1637.23 },
+      { item: "508-AC7810 (31010073)", desc: "TUBE-7/8\" X 1\" (120 FT)", qty: 8, uom: "CT", unitPrice: 252.48, disc: 0, extended: 2019.84 },
+      { item: "502-AC1210 (31010070)", desc: "TUBE-1/2\" X 1\" (120 FT)", qty: 10, uom: "CT", unitPrice: 192.12, disc: 0, extended: 1921.20 },
+      { item: "510-AC11810 (31010074)", desc: "TUBE-1 1/8\" X 1\" (90 FT)", qty: 6, uom: "CT", unitPrice: 229.95, disc: 0, extended: 1379.70 },
+      { item: "426-AC31834 (31010058)", desc: "TUBE-3 1/8\" X 3/4\" (36 FT)", qty: 9, uom: "CT", unitPrice: 133.344, disc: 0, extended: 1200.10 },
+      { item: "512-AC13810 (31010075)", desc: "TUBE-1 3/8\" X 1\" (72 FT)", qty: 10, uom: "CT", unitPrice: 212.904, disc: 0, extended: 2129.04 },
+      { item: "636-AC78112 (31010115)", desc: "TUBE-7/8\" X 1 1/2\" (48 FT)", qty: 3, uom: "CT", unitPrice: 238.08, disc: 0, extended: 714.24 },
+      { item: "637-AC118112 (31010116)", desc: "TUBE-1 1/8\" X 1 1/2\" (48 FT)", qty: 3, uom: "CT", unitPrice: 245.952, disc: 0, extended: 737.86 },
+      { item: "634-AC58112 (31010113)", desc: "TUBE-5/8\" X 1 1/2\" (48 FT)", qty: 2, uom: "CT", unitPrice: 219.984, disc: 0, extended: 439.97 },
+      { item: "633-AC12112 (31010112)", desc: "TUBE-1/2\" X 1 1/2\" (72 FT)", qty: 2, uom: "CT", unitPrice: 320.688, disc: 0, extended: 641.38 },
+      { item: "Volume Discount (99601)", desc: "5% DISCOUNT FOR 50+ CARTON ORDER", qty: null, uom: "", unitPrice: null, disc: 0, extended: -641.03 }
+    ]
+  },
+  {
+    soNumber: "SO-2605829", csrep: "RGIVENS",
+    orderDate: "2026-05-15",
+    custCode: "UNI170",
+    custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6951985-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n8901 Citation Road\nEssex, MD 21221",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-19",
+    warehouse: "317:WCP",
+    shipInstructions: "RM, PPD",
+    total: 4624.29,
+    lines: [
+      { item: "300-AC3812 (31010021)", desc: "TUBE-3/8\" X 1/2\" (528 FT)", qty: 1, uom: "CT", unitPrice: 292.512, disc: 0, extended: 292.51 },
+      { item: "302-AC1212 (31010022)", desc: "TUBE-1/2\" X 1/2\" (432 FT)", qty: 2, uom: "CT", unitPrice: 255.744, disc: 0, extended: 511.49 },
+      { item: "402-AC1234 (31010046)", desc: "TUBE-1/2\" X 3/4\" (252 FT)", qty: 1, uom: "CT", unitPrice: 231.84, disc: 0, extended: 231.84 },
+      { item: "314-AC15812 (31010028)", desc: "TUBE-1 5/8\" X 1/2\" (138 FT)", qty: 2, uom: "CT", unitPrice: 143.934, disc: 0, extended: 287.87 },
+      { item: "408-AC7834 (31010049)", desc: "TUBE-7/8\" X 3/4\" (168 FT)", qty: 4, uom: "CT", unitPrice: 202.104, disc: 0, extended: 808.42 },
+      { item: "410-AC11834 (31010050)", desc: "TUBE-1 1/8\" X 3/4\" (120 FT)", qty: 2, uom: "CT", unitPrice: 176.88, disc: 0, extended: 353.76 },
+      { item: "502-AC1210 (31010070)", desc: "TUBE-1/2\" X 1\" (120 FT)", qty: 1, uom: "CT", unitPrice: 189.36, disc: 0, extended: 189.36 },
+      { item: "504-AC5810 (31010071)", desc: "TUBE-5/8\" X 1\" (120 FT)", qty: 2, uom: "CT", unitPrice: 218.52, disc: 0, extended: 437.04 },
+      { item: "508-AC7810 (31010073)", desc: "TUBE-7/8\" X 1\" (120 FT)", qty: 1, uom: "CT", unitPrice: 271.20, disc: 0, extended: 271.20 },
+      { item: "510-AC11810 (31010074)", desc: "TUBE-1 1/8\" X 1\" (90 FT)", qty: 3, uom: "CT", unitPrice: 247.23, disc: 0, extended: 741.69 },
+      { item: "723-AC7812SSPT (34010022)", desc: "SELF SEAL-7/8\" X 1/2\" (210 FT)", qty: 1, uom: "CT", unitPrice: 269.43, disc: 0, extended: 269.43 },
+      { item: "724-AC11812SSPT (34010023)", desc: "SELF SEAL-1 1/8\" X 1/2\" (144 FT)", qty: 1, uom: "CT", unitPrice: 229.68, disc: 0, extended: 229.68 }
+    ]
+  },
+  {
+    soNumber: "SO-2605819", csrep: "LBUSCHER",
+    orderDate: "2026-05-15",
+    custCode: "UNI170",
+    custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6951775-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n4694 Aviation Parkway Suite A\nCollege Park, GA 30349",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-18",
+    warehouse: "301:TN",
+    shipInstructions: "LB, PPD",
+    total: 8055.36,
+    lines: [
+      { item: "ADH-1PBT (42020096)", desc: "AMBER ADHESIVE-1 PINT (24/CT) #41008", qty: 2, uom: "CT", unitPrice: 357.096, disc: 0, extended: 714.19 },
+      { item: "ADH-1PBT-BLK (42020100)", desc: "BLACK ADHESIVE-1 PINT (24/CT) #41012", qty: 2, uom: "CT", unitPrice: 357.096, disc: 0, extended: 714.19 },
+      { item: "719-AC3812SSPT (34010018)", desc: "SELF SEAL-3/8\" X 1/2\" (420 FT)", qty: 1, uom: "CT", unitPrice: 465.36, disc: 0, extended: 465.36 },
+      { item: "720-AC1212SSPT (34010019)", desc: "SELF SEAL-1/2\" X 1/2\" (372 FT)", qty: 1, uom: "CT", unitPrice: 432.636, disc: 0, extended: 432.64 },
+      { item: "721-AC5812SSPT (34010020)", desc: "SELF SEAL-5/8\" X 1/2\" (288 FT)", qty: 3, uom: "CT", unitPrice: 348.48, disc: 0, extended: 1045.44 },
+      { item: "722-AC3412SSPT (34010021)", desc: "SELF SEAL-3/4\" X 1/2\" (252 FT)", qty: 2, uom: "CT", unitPrice: 310.212, disc: 0, extended: 620.42 },
+      { item: "723-AC7812SSPT (34010022)", desc: "SELF SEAL-7/8\" X 1/2\" (210 FT)", qty: 3, uom: "CT", unitPrice: 269.43, disc: 0, extended: 808.29 },
+      { item: "724-AC11812SSPT (34010023)", desc: "SELF SEAL-1 1/8\" X 1/2\" (144 FT)", qty: 4, uom: "CT", unitPrice: 229.68, disc: 0, extended: 918.72 },
+      { item: "726-AC15812SSPT (34010025)", desc: "SELF SEAL-1 5/8\" X 1/2\" (108 FT)", qty: 2, uom: "CT", unitPrice: 202.824, disc: 0, extended: 405.65 },
+      { item: "302-AC1212 (31010022)", desc: "TUBE-1/2\" X 1/2\" (432 FT)", qty: 2, uom: "CT", unitPrice: 255.744, disc: 0, extended: 511.49 },
+      { item: "304-AC5812 (31010023)", desc: "TUBE-5/8\" X 1/2\" (378 FT)", qty: 2, uom: "CT", unitPrice: 247.212, disc: 0, extended: 494.42 },
+      { item: "743-AC11834SSPT (34010045)", desc: "SELF SEAL-1-1/8\" X 3/4\" (108 FT)", qty: 2, uom: "CT", unitPrice: 260.172, disc: 0, extended: 520.34 },
+      { item: "408-AC7834 (31010049)", desc: "TUBE-7/8\" X 3/4\" (168 FT)", qty: 2, uom: "CT", unitPrice: 202.104, disc: 0, extended: 404.21 }
+    ]
+  },
+  {
+    soNumber: "SO-2605818", csrep: "RGIVENS",
+    orderDate: "2026-05-15",
+    custCode: "UNI170",
+    custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6951886-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n11915 Highway 30\nCollege Station, TX 77845",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-19",
+    warehouse: "319:HOU",
+    shipInstructions: "RM, PPD",
+    total: 6447.61,
+    lines: [
+      { item: "300-AC3812 (31010021)", desc: "TUBE-3/8\" X 1/2\" (528 FT)", qty: 1, uom: "CT", unitPrice: 281.424, disc: 0, extended: 281.42 },
+      { item: "302-AC1212 (31010022)", desc: "TUBE-1/2\" X 1/2\" (432 FT)", qty: 1, uom: "CT", unitPrice: 245.808, disc: 0, extended: 245.81 },
+      { item: "306-AC3412 (31010024)", desc: "TUBE-3/4\" X 1/2\" (336 FT)", qty: 1, uom: "CT", unitPrice: 217.056, disc: 0, extended: 217.06 },
+      { item: "412-AC13834 (31010051)", desc: "TUBE-1 3/8\" X 3/4\" (114 FT)", qty: 5, uom: "CT", unitPrice: 181.146, disc: 0, extended: 905.73 },
+      { item: "500-AC3810 (31010069)", desc: "TUBE-3/8\" X 1\" (138 FT)", qty: 2, uom: "CT", unitPrice: 204.654, disc: 0, extended: 409.31 },
+      { item: "504-AC5810 (31010071)", desc: "TUBE-5/8\" X 1\" (120 FT)", qty: 3, uom: "CT", unitPrice: 204.36, disc: 0, extended: 613.08 },
+      { item: "508-AC7810 (31010073)", desc: "TUBE-7/8\" X 1\" (120 FT)", qty: 4, uom: "CT", unitPrice: 252.48, disc: 0, extended: 1009.92 },
+      { item: "510-AC11810 (31010074)", desc: "TUBE-1 1/8\" X 1\" (90 FT)", qty: 4, uom: "CT", unitPrice: 229.95, disc: 0, extended: 919.80 },
+      { item: "512-AC13810 (31010075)", desc: "TUBE-1 3/8\" X 1\" (72 FT)", qty: 4, uom: "CT", unitPrice: 212.904, disc: 0, extended: 851.62 },
+      { item: "514-AC15810 (31010076)", desc: "TUBE-1 5/8\" X 1\" (72 FT)", qty: 1, uom: "CT", unitPrice: 236.232, disc: 0, extended: 236.23 },
+      { item: "518-AC21810 (31010078)", desc: "TUBE-2 1/8\" X 1\" (48 FT)", qty: 4, uom: "CT", unitPrice: 189.408, disc: 0, extended: 757.63 }
+    ]
+  },
+  {
+    soNumber: "SO-2605812", csrep: "NHODGE",
+    orderDate: "2026-05-15",
+    custCode: "UNI170",
+    custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6951595-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "FRES United Refrigeration, Inc.\n1848 E. Griffith Way\nFresno, CA 93726",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-18",
+    warehouse: "302:CAF",
+    shipInstructions: "NH, PPD",
+    total: 12670.11,
+    lines: [
+      { item: "723-AC7812SSPT (34010022)", desc: "SELF SEAL-7/8\" X 1/2\" (210 FT)", qty: 1, uom: "CT", unitPrice: 240.66, disc: 0, extended: 240.66 },
+      { item: "742-AC7834SSPT (34010044)", desc: "SELF SEAL-7/8\" X 3/4\" (144 FT)", qty: 1, uom: "CT", unitPrice: 255.168, disc: 0, extended: 255.17 },
+      { item: "743-AC11834SSPT (34010045)", desc: "SELF SEAL-1-1/8\" X 3/4\" (108 FT)", qty: 1, uom: "CT", unitPrice: 220.968, disc: 0, extended: 220.97 },
+      { item: "744-AC13834SSPT (34010046)", desc: "SELF SEAL-1-3/8\" X 3/4\" (84 FT)", qty: 1, uom: "CT", unitPrice: 194.712, disc: 0, extended: 194.71 },
+      { item: "500-AC3810 (31010069)", desc: "TUBE-3/8\" X 1\" (138 FT)", qty: 3, uom: "CT", unitPrice: 204.654, disc: 0, extended: 613.96 },
+      { item: "502-AC1210 (31010070)", desc: "TUBE-1/2\" X 1\" (120 FT)", qty: 2, uom: "CT", unitPrice: 192.12, disc: 0, extended: 384.24 },
+      { item: "504-AC5810 (31010071)", desc: "TUBE-5/8\" X 1\" (120 FT)", qty: 5, uom: "CT", unitPrice: 204.36, disc: 0, extended: 1021.80 },
+      { item: "508-AC7810 (31010073)", desc: "TUBE-7/8\" X 1\" (120 FT)", qty: 2, uom: "CT", unitPrice: 252.48, disc: 0, extended: 504.96 },
+      { item: "510-AC11810 (31010074)", desc: "TUBE-1 1/8\" X 1\" (90 FT)", qty: 4, uom: "CT", unitPrice: 229.95, disc: 0, extended: 919.80 },
+      { item: "300-AC3812 (31010021)", desc: "TUBE-3/8\" X 1/2\" (528 FT)", qty: 1, uom: "CT", unitPrice: 281.424, disc: 0, extended: 281.42 },
+      { item: "308-AC7812 (31010025)", desc: "TUBE-7/8\" X 1/2\" (288 FT)", qty: 1, uom: "CT", unitPrice: 201.60, disc: 0, extended: 201.60 },
+      { item: "400-AC3834 (31010045)", desc: "TUBE-3/8\" X 3/4\" (252 FT)", qty: 2, uom: "CT", unitPrice: 202.608, disc: 0, extended: 405.22 },
+      { item: "402-AC1234 (31010046)", desc: "TUBE-1/2\" X 3/4\" (252 FT)", qty: 1, uom: "CT", unitPrice: 220.50, disc: 0, extended: 220.50 },
+      { item: "408-AC7834 (31010049)", desc: "TUBE-7/8\" X 3/4\" (168 FT)", qty: 2, uom: "CT", unitPrice: 191.52, disc: 0, extended: 383.04 },
+      { item: "410-AC11834 (31010050)", desc: "TUBE-1 1/8\" X 3/4\" (120 FT)", qty: 4, uom: "CT", unitPrice: 166.92, disc: 0, extended: 667.68 },
+      { item: "418-AC21834 (31010054)", desc: "TUBE-2 1/8\" X 3/4\" (72 FT)", qty: 2, uom: "CT", unitPrice: 184.68, disc: 0, extended: 369.36 },
+      { item: "422-AC25834 (31010056)", desc: "TUBE-2 5/8\" X 3/4\" (48 FT)", qty: 2, uom: "CT", unitPrice: 155.616, disc: 0, extended: 311.23 },
+      { item: "632-AC38112 (31010111)", desc: "TUBE-3/8\" X 1 1/2\" (72 FT)", qty: 3, uom: "CT", unitPrice: 312.696, disc: 0, extended: 938.09 },
+      { item: "633-AC12112 (31010112)", desc: "TUBE-1/2\" X 1 1/2\" (72 FT)", qty: 4, uom: "CT", unitPrice: 320.688, disc: 0, extended: 1282.75 },
+      { item: "634-AC58112 (31010113)", desc: "TUBE-5/8\" X 1 1/2\" (48 FT)", qty: 6, uom: "CT", unitPrice: 219.984, disc: 0, extended: 1319.90 },
+      { item: "636-AC78112 (31010115)", desc: "TUBE-7/8\" X 1 1/2\" (48 FT)", qty: 4, uom: "CT", unitPrice: 238.08, disc: 0, extended: 952.32 },
+      { item: "637-AC118112 (31010116)", desc: "TUBE-1 1/8\" X 1 1/2\" (48 FT)", qty: 5, uom: "CT", unitPrice: 245.952, disc: 0, extended: 1229.76 },
+      { item: "641-AC218112 (31010120)", desc: "TUBE-2 1/8\" X 1 1/2\" (24 FT)", qty: 3, uom: "CT", unitPrice: 139.272, disc: 0, extended: 417.82 },
+      { item: "Volume Discount (99601)", desc: "5% DISCOUNT ON 50+ CTNS", qty: null, uom: "", unitPrice: null, disc: 0, extended: -666.85 }
+    ]
+  },
+  {
+    soNumber: "SO-2605782", csrep: "LBUSCHER",
+    orderDate: "2026-05-15",
+    custCode: "UNI170",
+    custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6951335-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "HOUN United Refrigeration, Inc.\n1050 Greens Parkway Suite 100\nHouston, TX 77067",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-22",
+    warehouse: "301:TN",
+    shipInstructions: "LB, PPD",
+    total: 20740.19,
+    lines: [
+      { item: "641-AC218112 (31010120)", desc: "TUBE-2 1/8\" X 1 1/2\" (24 FT)", qty: 20, uom: "CT", unitPrice: 139.272, disc: 0, extended: 2785.44 },
+      { item: "643-AC258112 (31010122)", desc: "TUBE-2 5/8\" X 1 1/2\" (24 FT)", qty: 34, uom: "CT", unitPrice: 197.496, disc: 0, extended: 6714.86 },
+      { item: "645-AC318112 (31010124)", desc: "TUBE-3 1/8\" X 1 1/2\" (18 FT)", qty: 10, uom: "CT", unitPrice: 178.722, disc: 0, extended: 1787.22 },
+      { item: "648-AC358112 (31010126)", desc: "TUBE-3 5/8\" X 1 1/2\" (18 FT)", qty: 54, uom: "CT", unitPrice: 195.264, disc: 0, extended: 10544.26 },
+      { item: "Volume Discount (99601)", desc: "5% DISCOUNT FOR 50+ CARTON ORDER", qty: null, uom: "", unitPrice: null, disc: 0, extended: -1091.59 }
+    ]
+  },
+  {
+    soNumber: "SO-2605702", csrep: "RGIVENS",
+    orderDate: "2026-05-13",
+    custCode: "UNI170",
+    custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6950107-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n116 Northwest Boulevard\nVineland, NJ 08360",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-15",
+    warehouse: "317:WCP",
+    shipInstructions: "RM, PPD",
+    total: 5200.42,
+    lines: [
+      { item: "M909-ACS2043 S2S (35010018)", desc: "SHEET-4' X 3' X 2\" (36 SQ.FT)", qty: 17, uom: "CT", unitPrice: 258.048, disc: 0, extended: 4386.82 },
+      { item: "508-AC7810 (31010073)", desc: "TUBE-7/8\" X 1\" (120 FT)", qty: 3, uom: "CT", unitPrice: 271.20, disc: 0, extended: 813.60 }
+    ]
+  },
+  {
+    soNumber: "SO-2605681", csrep: "SMCGAUGHEY",
+    orderDate: "2026-05-13",
+    custCode: "UNI170",
+    custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6948683-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n3130 S. 24th Street\nKansas City, KS 66106",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-15",
+    warehouse: "318:STA",
+    shipInstructions: "SM, PPD&ADD",
+    total: 1977.70,
+    lines: [
+      { item: "408-AC7834 (31010049)", desc: "TUBE-7/8\" X 3/4\" (168 FT)", qty: 9, uom: "CT", unitPrice: 219.744, disc: 0, extended: 1977.70 }
+    ]
+  },
+  {
+    soNumber: "SO-2605668", csrep: "SMCGAUGHEY",
+    orderDate: "2026-05-13",
+    custCode: "UNI170",
+    custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6949382-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "SACR United Refrigeration, Inc.\n4330 Roseville Road\nNorth Highlands, CA 95660",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-15",
+    warehouse: "302:CAF",
+    shipInstructions: "SM, PPD",
+    total: 17595.71,
+    lines: [
+      { item: "632-AC38112 (31010111)", desc: "TUBE-3/8\" X 1 1/2\" (72 FT)", qty: 8, uom: "CT", unitPrice: 312.696, disc: 0, extended: 2501.57 },
+      { item: "633-AC12112 (31010112)", desc: "TUBE-1/2\" X 1 1/2\" (72 FT)", qty: 14, uom: "CT", unitPrice: 320.688, disc: 0, extended: 4489.63 },
+      { item: "634-AC58112 (31010113)", desc: "TUBE-5/8\" X 1 1/2\" (48 FT)", qty: 18, uom: "CT", unitPrice: 219.984, disc: 0, extended: 3959.71 },
+      { item: "636-AC78112 (31010115)", desc: "TUBE-7/8\" X 1 1/2\" (48 FT)", qty: 19, uom: "CT", unitPrice: 238.08, disc: 0, extended: 4523.52 },
+      { item: "638-AC138112 (31010117)", desc: "TUBE-1 3/8\" X 1 1/2\" (36 FT)", qty: 2, uom: "CT", unitPrice: 194.364, disc: 0, extended: 388.73 },
+      { item: "637-AC118112 (31010116)", desc: "TUBE-1 1/8\" X 1 1/2\" (48 FT)", qty: 10, uom: "CT", unitPrice: 245.952, disc: 0, extended: 2459.52 },
+      { item: "639-AC158112 (31010118)", desc: "TUBE-1 5/8\" X 1 1/2\" (36 FT)", qty: 1, uom: "CT", unitPrice: 199.116, disc: 0, extended: 199.12 },
+      { item: "Volume Discount (99601)", desc: "5% DISCOUNT - 50+ CARTONS", qty: null, uom: "", unitPrice: null, disc: 0, extended: -926.09 }
+    ]
+  },
+  {
+    soNumber: "SO-2605628", csrep: "NHODGE",
+    orderDate: "2026-05-12",
+    custCode: "UNI170",
+    custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6948582-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n185 Toronto Avenue\nProvidence, RI 02905",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-13",
+    warehouse: "317:WCP",
+    shipInstructions: "NH, PPD&ADD",
+    total: 1490.76,
+    lines: [
+      { item: "766-AC13810SSPT (34010068)", desc: "SELF SEAL-1-3/8\" X 1\" (72 FT)", qty: 5, uom: "CT", unitPrice: 298.152, disc: 0, extended: 1490.76 }
+    ]
+  },
+  {
+    soNumber: "SO-2605608", csrep: "SMCGAUGHEY",
+    orderDate: "2026-05-12",
+    custCode: "UNI170",
+    custId: "13071",
+    customerName: "United Refrigeration, Inc.",
+    custPO: "6948322-00",
+    billTo: "United Refrigeration, Inc.\n11401 Roosevelt Blvd.\nPhiladelphia, PA 19154",
+    shipTo: "United Refrigeration, Inc.\n6150 Valley View\nBuena Park, CA 90620",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-14",
+    warehouse: "302:CAF",
+    shipInstructions: "SM, PPD",
+    total: 8813.02,
+    lines: [
+      { item: "408-AC7834 (31010049)", desc: "TUBE-7/8\" X 3/4\" (168 FT)", qty: 4, uom: "CT", unitPrice: 191.52, disc: 0, extended: 766.08 },
+      { item: "410-AC11834 (31010050)", desc: "TUBE-1 1/8\" X 3/4\" (120 FT)", qty: 6, uom: "CT", unitPrice: 166.92, disc: 0, extended: 1001.52 },
+      { item: "414-AC15834 (31010052)", desc: "TUBE-1 5/8\" X 3/4\" (78 FT)", qty: 8, uom: "CT", unitPrice: 164.502, disc: 0, extended: 1316.02 },
+      { item: "502-AC1210 (31010070)", desc: "TUBE-1/2\" X 1\" (120 FT)", qty: 4, uom: "CT", unitPrice: 192.12, disc: 0, extended: 768.48 },
+      { item: "510-AC11810 (31010074)", desc: "TUBE-1 1/8\" X 1\" (90 FT)", qty: 4, uom: "CT", unitPrice: 229.95, disc: 0, extended: 919.80 },
+      { item: "512-AC13810 (31010075)", desc: "TUBE-1 3/8\" X 1\" (72 FT)", qty: 4, uom: "CT", unitPrice: 212.904, disc: 0, extended: 851.62 },
+      { item: "636-AC78112 (31010115)", desc: "TUBE-7/8\" X 1 1/2\" (48 FT)", qty: 1, uom: "CT", unitPrice: 238.08, disc: 0, extended: 238.08 },
+      { item: "637-AC118112 (31010116)", desc: "TUBE-1 1/8\" X 1 1/2\" (48 FT)", qty: 12, uom: "CT", unitPrice: 245.952, disc: 0, extended: 2951.42 }
+    ]
+  },
+  {
+    soNumber: "SO-2605832", csrep: "SMCGAUGHEY",
+    orderDate: "2026-05-15",
+    custCode: "REF160",
+    custId: "13052",
+    customerName: "Refrigeration Supplies Distributor",
+    custPO: "7414462-00",
+    billTo: "Refrigeration Supplies Distributor\n26021 Atlantic Ocean Drive\nLake Forest, CA 92630",
+    shipTo: "RSD - Centennial\n7184 South Revere Parkway Bldg 2\nCentennial, CO 80112",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-19",
+    warehouse: "303:TXD",
+    shipInstructions: "SM, PPD",
+    total: 9752.05,
+    lines: [
+      { item: "422-AC25834 (31010056)", desc: "TUBE-2 5/8\" X 3/4\" (48 FT)", qty: 5, uom: "CT", unitPrice: 157.104, disc: 0, extended: 785.52 },
+      { item: "514-AC15810 (31010076)", desc: "TUBE-1 5/8\" X 1\" (72 FT)", qty: 4, uom: "CT", unitPrice: 238.536, disc: 0, extended: 954.14 },
+      { item: "512-AC13810 (31010075)", desc: "TUBE-1 3/8\" X 1\" (72 FT)", qty: 5, uom: "CT", unitPrice: 214.92, disc: 0, extended: 1074.60 },
+      { item: "412-AC13834 (31010051)", desc: "TUBE-1 3/8\" X 3/4\" (114 FT)", qty: 4, uom: "CT", unitPrice: 182.856, disc: 0, extended: 731.42 },
+      { item: "510-AC11810 (31010074)", desc: "TUBE-1 1/8\" X 1\" (90 FT)", qty: 7, uom: "CT", unitPrice: 232.11, disc: 0, extended: 1624.77 },
+      { item: "410-AC11834 (31010050)", desc: "TUBE-1 1/8\" X 3/4\" (120 FT)", qty: 4, uom: "CT", unitPrice: 168.60, disc: 0, extended: 674.40 },
+      { item: "508-AC7810 (31010073)", desc: "TUBE-7/8\" X 1\" (120 FT)", qty: 6, uom: "CT", unitPrice: 254.88, disc: 0, extended: 1529.28 },
+      { item: "506-AC3410 (31010072)", desc: "TUBE-3/4\" X 1\" (120 FT)", qty: 3, uom: "CT", unitPrice: 228.60, disc: 0, extended: 685.80 },
+      { item: "504-AC5810 (31010071)", desc: "TUBE-5/8\" X 1\" (120 FT)", qty: 5, uom: "CT", unitPrice: 206.40, disc: 0, extended: 1032.00 },
+      { item: "302-AC1212 (31010022)", desc: "TUBE-1/2\" X 1/2\" (432 FT)", qty: 1, uom: "CT", unitPrice: 247.968, disc: 0, extended: 247.97 },
+      { item: "720-AC1212SSPT (34010019)", desc: "SELF SEAL-1/2\" X 1/2\" (372 FT)", qty: 1, uom: "CT", unitPrice: 335.172, disc: 0, extended: 335.17 },
+      { item: "500-AC3810 (31010069)", desc: "TUBE-3/8\" X 1\" (138 FT)", qty: 2, uom: "CT", unitPrice: 206.586, disc: 0, extended: 413.17 },
+      { item: "719-AC3812SSPT (34010018)", desc: "SELF SEAL-3/8\" X 1/2\" (420 FT)", qty: 2, uom: "CT", unitPrice: 358.68, disc: 0, extended: 717.36 },
+      { item: "Volume Discount (99601)", desc: "5% DISCOUNT - 50+ CARTONS", qty: null, uom: "", unitPrice: null, disc: 0, extended: -540.28 },
+      { item: "Volume Discount (99601)", desc: "5% CONVERSION ALLOWANCE", qty: null, uom: "", unitPrice: null, disc: 0, extended: -513.27 }
+    ]
+  },
+  {
+    soNumber: "SO-2605833", csrep: "SMCGAUGHEY",
+    orderDate: "2026-05-15",
+    custCode: "REF160",
+    custId: "13052",
+    customerName: "Refrigeration Supplies Distributor",
+    custPO: "7414462-00",
+    billTo: "Refrigeration Supplies Distributor\n26021 Atlantic Ocean Drive\nLake Forest, CA 92630",
+    shipTo: "RSD - Centennial\n7184 South Revere Parkway Bldg 2\nCentennial, CO 80112",
+    payTerms: "2% 30, Net 45",
+    shipDate: "2026-05-19",
+    warehouse: "319:HOU",
+    shipInstructions: "SM - PPD/SPLIT - SO-2605832",
+    total: 460.17,
+    lines: [
+      { item: "REF-ADH-12PBT (42020268)", desc: "REF 1520 AMBER ADHESIVE-1/2 PINT (48/CT) MFG#38395", qty: 1, uom: "CT", unitPrice: 279.984, disc: 0, extended: 279.98 },
+      { item: "REF-ADH-1PBT (42020269)", desc: "REF 1520 AMBER ADHESIVE-1 PINT (24/CT) MFG#38396", qty: 1, uom: "CT", unitPrice: 229.896, disc: 0, extended: 229.90 },
+      { item: "Volume Discount (99601)", desc: "5% DISCOUNT - 50+ CARTONS", qty: null, uom: "", unitPrice: null, disc: 0, extended: -25.49 },
+      { item: "Volume Discount (99601)", desc: "5% CONVERSION ALLOWANCE", qty: null, uom: "", unitPrice: null, disc: 0, extended: -24.22 }
+    ]
+  },
+  {
+    soNumber: "SO-2605795", csrep: "RGIVENS",
+    orderDate: "2026-05-15",
+    custCode: "CEN140",
+    custId: "12036",
+    customerName: "Century A/C Supply",
+    custPO: "6338386",
+    billTo: "Century A/C Supply\n10510 W. Sam Houston Pkwy South\nHouston, TX 77099",
+    shipTo: "CAC-010 Houston Winkler\n9100 Winkler Dr\nHouston, TX 77017",
+    payTerms: "2% 10, Net 30",
+    shipDate: "2026-05-18",
+    warehouse: "319:HOU",
+    shipInstructions: "RM, PPD",
+    total: 25588.84,
+    lines: [
+      { item: "302-AC1212 (31010022)", desc: "TUBE-1/2\" X 1/2\" (432 FT)", qty: 1, uom: "CT", unitPrice: 177.984, disc: 0, extended: 177.98 },
+      { item: "306-AC3412 (31010024)", desc: "TUBE-3/4\" X 1/2\" (336 FT)", qty: 2, uom: "CT", unitPrice: 152.544, disc: 0, extended: 305.09 },
+      { item: "406-AC3434 (31010048)", desc: "TUBE-3/4\" X 3/4\" (168 FT)", qty: 3, uom: "CT", unitPrice: 138.264, disc: 0, extended: 414.79 },
+      { item: "506-AC3410 (31010072)", desc: "TUBE-3/4\" X 1\" (120 FT)", qty: 46, uom: "CT", unitPrice: 141.96, disc: 0, extended: 6530.16 },
+      { item: "500-AC3810 (31010069)", desc: "TUBE-3/8\" X 1\" (138 FT)", qty: 2, uom: "CT", unitPrice: 150.696, disc: 0, extended: 301.39 },
+      { item: "304-AC5812 (31010023)", desc: "TUBE-5/8\" X 1/2\" (378 FT)", qty: 8, uom: "CT", unitPrice: 158.382, disc: 0, extended: 1267.06 },
+      { item: "504-AC5810 (31010071)", desc: "TUBE-5/8\" X 1\" (120 FT)", qty: 10, uom: "CT", unitPrice: 140.16, disc: 0, extended: 1401.60 },
+      { item: "308-AC7812 (31010025)", desc: "TUBE-7/8\" X 1/2\" (288 FT)", qty: 2, uom: "CT", unitPrice: 138.528, disc: 0, extended: 277.06 },
+      { item: "408-AC7834 (31010049)", desc: "TUBE-7/8\" X 3/4\" (168 FT)", qty: 2, uom: "CT", unitPrice: 147.504, disc: 0, extended: 295.01 },
+      { item: "508-AC7810 (31010073)", desc: "TUBE-7/8\" X 1\" (120 FT)", qty: 56, uom: "CT", unitPrice: 145.20, disc: 0, extended: 8131.20 },
+      { item: "310-AC11812 (31010026)", desc: "TUBE-1 1/8\" X 1/2\" (216 FT)", qty: 32, uom: "CT", unitPrice: 122.688, disc: 0, extended: 3926.02 },
+      { item: "510-AC11810 (31010074)", desc: "TUBE-1 1/8\" X 1\" (90 FT)", qty: 6, uom: "CT", unitPrice: 129.87, disc: 0, extended: 779.22 },
+      { item: "512-AC13810 (31010075)", desc: "TUBE-1 3/8\" X 1\" (72 FT)", qty: 2, uom: "CT", unitPrice: 134.64, disc: 0, extended: 269.28 },
+      { item: "514-AC15810 (31010076)", desc: "TUBE-1 5/8\" X 1\" (72 FT)", qty: 2, uom: "CT", unitPrice: 151.632, disc: 0, extended: 303.26 },
+      { item: "518-AC21810 (31010078)", desc: "TUBE-2 1/8\" X 1\" (48 FT)", qty: 7, uom: "CT", unitPrice: 130.848, disc: 0, extended: 915.94 },
+      { item: "ADH-1PBT-BLK (42020100)", desc: "BLACK ADHESIVE-1 PINT (24/CT) #41012", qty: 1, uom: "CT", unitPrice: 293.784, disc: 0, extended: 293.78 }
+    ]
+  }
+];
+
+// ════════════════════════════════════════════
+//  CS REP LOOKUP  (embedded data fallback)
+// ════════════════════════════════════════════
+const CSREP = {
+  'SO-2605773': 'LBUSCHER',
+  'SO-2605774': 'LBUSCHER',
+  'SO-2605782': 'LBUSCHER',
+  'SO-2605795': 'RGIVENS',
+  'SO-2605812': 'NHODGE',
+  'SO-2605818': 'RGIVENS',
+  'SO-2605819': 'LBUSCHER',
+  'SO-2605827': 'LBUSCHER',
+  'SO-2605829': 'RGIVENS',
+  'SO-2605628': 'NHODGE',
+  'SO-2605608': 'SMCGAUGHEY',
+  'SO-2605668': 'SMCGAUGHEY',
+  'SO-2605681': 'SMCGAUGHEY',
+  'SO-2605702': 'RGIVENS',
+  'SO-2605832': 'SMCGAUGHEY',
+  'SO-2605833': 'SMCGAUGHEY',
+  'SO-2605326': 'NHODGE',
+  'SO-2605327': 'NHODGE',
+  'SO-2605595': 'RGIVENS',
+  'SO-2605605': 'NHODGE',
+  'SO-2605844': 'SMCGAUGHEY',
+  'SO-2605846': 'SMCGAUGHEY',
+};
+const getRep = c => c.csrep || CSREP[c.soNumber] || '—';
+
+// ════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════
+const fmt$ = v => '$' + v.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+const fmtDate = d => { const [y,m,day] = d.split('-'); return `${m}/${day}/${y}`; };
+const custBadge = code => {
+  const map = { UNI170:'badge-uni', SPE120:'badge-spe', REF160:'badge-ref', CEN140:'badge-cen' };
+  return `<span class="badge ${map[code]||''}">${code}</span>`;
+};
+const custColors = {
+  'United Refrigeration, Inc.': '#2563a8',
+  'Specialty Distribution Group (Specialty Products & Insulation)': '#16a34a',
+  'Refrigeration Supplies Distributor': '#d97706',
+  'Century A/C Supply': '#9333ea'
+};
+const custShortName = name => {
+  // Step 1: keep only the first line
+  let n = (name || '').split('\n')[0].trim();
+  // Step 2: strip inline address — street numbers look like " 123 WORD..." or "** WILL CALL"
+  n = n.replace(/\s+\d{1,5}\s+\S.*$/i, '').replace(/\s+\*\*.*$/i, '').trim() || n;
+  // Step 3: known-customer short labels
+  if (n.includes('United Refrig')) return 'United Refrigeration';
+  if (n.includes('Specialty')) return 'Specialty Distribution';
+  if (n.includes('Refrigeration Supplies')) return 'RSD';
+  if (n.includes('Century')) return 'Century A/C Supply';
+  return n;
+};
+
+let sortCol = 'orderDate', sortDir = 1;
+let filteredData = [...CONFIRMATIONS];
+let expandedRows = new Set();
+let currentPage = 0;
+const PAGE_SIZE = 50;
+let showPriorYear = false;
+let barChart, countChart, pieChart, custBarChart, shipWHChart;
+let shipData = [];
+let shipSortCol = 'dts', shipSortDir = -1;
+let shipExpandedRows = new Set();
+let shipPage = 0;
+const SHIP_PAGE_SIZE = 20;
+let homeFilter = 'today';  // 'today' | 'yesterday' | 'last7'
+let shipWHFilter = null;
+let shipWHLabels = [];
+let shipKPIFilter = null;   // null | { key, label, fn }
+let shipKPIStats  = {};     // { avg, minD, maxD, sameDay } — set by renderDaysToShipTable
+const WH_PALETTE = ['#2563a8','#16a34a','#d97706','#9333ea','#0891b2','#be123c','#64748b'];
+
+// ════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('headerDate').textContent = new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  populateFilters();
+  populateDailyYears();
+  renderKPIs(CONFIRMATIONS);
+  applyFilters();
+  initCustomerCharts();
+  initDailyCharts();
+  renderShippingTab();
+  renderHomeTab();
+  // Sync from server on load, then keep polling every 60 seconds
+  checkServer();
+  setInterval(checkServer, 60000);
+});
+
+function populateFilters() {
+  const names = [...new Set(CONFIRMATIONS.map(c => c.customerName))].sort();
+  const years = [...new Set(CONFIRMATIONS.map(c => c.orderDate.split('-')[0]))].sort();
+  const days = [...new Set(CONFIRMATIONS.map(c => parseInt(c.orderDate.split('-')[2])))].sort((a,b)=>a-b);
+
+  ['filterCustomer','dailyFilterCustomer'].forEach(id => {
+    const sel = document.getElementById(id);
+    // Clear all but the first "All Customers" option
+    while (sel.options.length > 1) sel.remove(1);
+    names.forEach(n => {
+      const o = document.createElement('option'); o.value = n; o.textContent = custShortName(n); sel.appendChild(o);
+    });
+  });
+  const fy = document.getElementById('filterYear');
+  while (fy.options.length > 1) fy.remove(1);
+  years.forEach(y => { const o = document.createElement('option'); o.value = y; o.textContent = y; fy.appendChild(o); });
+  const fd = document.getElementById('filterDay');
+  while (fd.options.length > 1) fd.remove(1);
+  days.forEach(d => { const o = document.createElement('option'); o.value = d; o.textContent = d; fd.appendChild(o); });
+}
+
+function populateDailyYears() {
+  const years = [...new Set(CONFIRMATIONS.map(c => c.orderDate.split('-')[0]))].sort().reverse();
+  const sel = document.getElementById('dailyFilterYear');
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = '';
+  years.forEach((y, i) => {
+    const o = document.createElement('option');
+    o.value = y; o.textContent = y;
+    if (y === prev || (i === 0 && !prev)) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+
+function togglePriorYear() {
+  showPriorYear = !showPriorYear;
+  const btn    = document.getElementById('priorYearBtn');
+  const banner = document.getElementById('priorYearBanner');
+  const bannerText = document.getElementById('priorYearBannerText');
+  const yearSel = document.getElementById('dailyFilterYear');
+  const year = yearSel ? parseInt(yearSel.value) : null;
+
+  if (showPriorYear) {
+    if (btn) { btn.classList.add('btn-primary'); btn.classList.remove('btn-secondary'); }
+    if (banner) {
+      banner.style.display = 'block';
+      if (bannerText) bannerText.textContent = year
+        ? `Overlaying ${year - 1} totals as a comparison line`
+        : 'Overlaying prior year totals as a comparison line';
+    }
+  } else {
+    if (btn) { btn.classList.remove('btn-primary'); btn.classList.add('btn-secondary'); }
+    if (banner) banner.style.display = 'none';
+  }
+  updateDailyChart();
+}
+
+// ════════════════════════════════════════════
+//  HOME TAB
+// ════════════════════════════════════════════
+function setHomeFilter(val) {
+  homeFilter = val;
+  // Update button active states
+  ['today','yesterday','last7'].forEach(k => {
+    const btn = document.getElementById('hfBtn-' + k);
+    if (btn) btn.classList.toggle('active', k === val);
+  });
+  renderHomeTab();
+}
+
+function renderHomeTab() {
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  // Compute date range
+  let startDate, endDate, enteredLabel, shippingLabel, dateRangeStr;
+  if (homeFilter === 'yesterday') {
+    const d = new Date(); d.setDate(d.getDate() - 1);
+    startDate = endDate = d.toISOString().slice(0, 10);
+    enteredLabel  = '📋 Orders Entered Yesterday';
+    shippingLabel = '🚚 Shipped Yesterday';
+    dateRangeStr  = fmtDate(startDate);
+  } else if (homeFilter === 'last7') {
+    const d = new Date(); d.setDate(d.getDate() - 6);
+    startDate = d.toISOString().slice(0, 10);
+    endDate   = todayStr;
+    enteredLabel  = '📋 Orders Entered — Last 7 Days';
+    shippingLabel = '🚚 Shipped — Last 7 Days';
+    dateRangeStr  = fmtDate(startDate) + ' – ' + fmtDate(todayStr);
+  } else {
+    startDate = endDate = todayStr;
+    enteredLabel  = '📋 Orders Entered Today';
+    shippingLabel = '🚚 Shipping Today';
+    dateRangeStr  = fmtDate(todayStr);
+  }
+
+  const entered  = CONFIRMATIONS.filter(c => c.orderDate >= startDate && c.orderDate <= endDate);
+  const shipping = CONFIRMATIONS.filter(c => c.shipDate  >= startDate && c.shipDate  <= endDate);
+
+  const enteredVal  = entered.reduce((s,c) => s+c.total, 0);
+  const shippingVal = shipping.reduce((s,c) => s+c.total, 0);
+  const allTotal    = CONFIRMATIONS.reduce((s,c) => s+c.total, 0);
+
+  // Update panel titles
+  const etTitle = document.getElementById('homeEnteredTitle');
+  if (etTitle) etTitle.textContent = enteredLabel;
+  const stTitle = document.getElementById('homeShippingTitle');
+  if (stTitle) stTitle.textContent = shippingLabel;
+
+  // Update date labels
+  const lbl = document.getElementById('homeDateLabel');
+  if (lbl) lbl.textContent = dateRangeStr;
+  const slbl = document.getElementById('homeShipDateLabel');
+  if (slbl) slbl.textContent = dateRangeStr;
+
+  const kpiEntLabel = homeFilter === 'yesterday' ? 'Entered Yesterday' : homeFilter === 'last7' ? 'Entered (7 Days)' : 'Entered Today';
+  const kpiShpLabel = homeFilter === 'yesterday' ? 'Shipped Yesterday' : homeFilter === 'last7' ? 'Shipped (7 Days)' : 'Shipping Today';
+  document.getElementById('homeKPIs').innerHTML = `
+    <div class="kpi">
+      <div class="kpi-label">${kpiEntLabel}</div>
+      <div class="kpi-value" style="color:var(--brand)">${entered.length}</div>
+      <div class="kpi-sub">${fmt$(enteredVal)}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">${kpiShpLabel}</div>
+      <div class="kpi-value" style="color:var(--green)">${shipping.length}</div>
+      <div class="kpi-sub">${fmt$(shippingVal)}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Total Orders on File</div>
+      <div class="kpi-value">${CONFIRMATIONS.length}</div>
+      <div class="kpi-sub">${fmt$(allTotal)}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Active Customers</div>
+      <div class="kpi-value">${new Set(CONFIRMATIONS.map(c=>c.custCode)).size}</div>
+      <div class="kpi-sub">in database</div>
+    </div>
+  `;
+
+  const periodWord = homeFilter === 'yesterday' ? 'yesterday' : homeFilter === 'last7' ? 'in the last 7 days' : 'today';
+  const noEntEl = document.getElementById('homeNoEntered');
+  if (noEntEl) noEntEl.textContent = `No orders were entered ${periodWord}.`;
+  const noShpEl = document.getElementById('homeNoShipping');
+  if (noShpEl) noShpEl.textContent = `No orders are shipping ${periodWord}.`;
+
+  renderHomeSectionRows('homeEnteredBody', 'homeNoEntered', entered, 'ent');
+  renderHomeSectionRows('homeShippingBody', 'homeNoShipping', shipping, 'shp');
+
+  // Totals bars
+  const etEl = document.getElementById('homeEnteredTotal');
+  if (etEl) {
+    etEl.style.display = entered.length ? 'block' : 'none';
+    etEl.innerHTML = `<span style="color:var(--muted)">${entered.length} order${entered.length===1?'':'s'}</span>&ensp;—&ensp;<strong style="color:var(--green);font-size:.92rem">${fmt$(enteredVal)} total</strong>`;
+  }
+  const stEl = document.getElementById('homeShippingTotal');
+  if (stEl) {
+    stEl.style.display = shipping.length ? 'block' : 'none';
+    stEl.innerHTML = `<span style="color:var(--muted)">${shipping.length} order${shipping.length===1?'':'s'}</span>&ensp;—&ensp;<strong style="color:var(--green);font-size:.92rem">${fmt$(shippingVal)} total</strong>`;
+  }
+}
+
+function renderHomeSectionRows(tbodyId, noId, orders, prefix) {
+  const tbody = document.getElementById(tbodyId);
+  const noEl  = document.getElementById(noId);
+  if (!tbody) return;
+
+  if (!orders.length) {
+    tbody.innerHTML = '';
+    if (noEl) noEl.style.display = 'block';
+    return;
+  }
+  if (noEl) noEl.style.display = 'none';
+
+  tbody.innerHTML = orders.map((c, i) => {
+    const rid       = `${prefix}-${i}`;
+    const lineCount = c.lineCount != null ? c.lineCount : (c.lines ? c.lines.length : '…');
+    return `
+      <tr id="hr-${rid}" style="border-bottom:1px solid var(--border);transition:background .1s"
+          onmouseover="this.style.background='#e8f0fb'" onmouseout="this.style.background=''">
+        <td style="padding:9px 12px"><strong>${c.soNumber}</strong></td>
+        <td style="padding:9px 12px">${custBadge(c.custCode)} ${custShortName(c.customerName)}</td>
+        <td style="padding:9px 12px;font-family:monospace;font-size:.8rem">${c.custPO}</td>
+        <td style="padding:9px 12px;font-size:.79rem">${c.warehouse||'—'}</td>
+        <td style="padding:9px 12px;text-align:right;font-weight:600;color:var(--green)">${fmt$(c.total)}</td>
+        <td style="padding:9px 12px;text-align:center;color:var(--muted)">${lineCount}</td>
+        <td style="padding:9px 6px"><button class="detail-btn" onclick="toggleHomeDetail('${rid}','${c.soNumber}')">▶ Detail</button></td>
+      </tr>
+      <tr id="hd-${rid}" style="display:none;background:#f0f7ff">
+        <td colspan="7" style="padding:0">
+          <div class="detail-inner">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+              <div style="display:flex;gap:24px;flex-wrap:wrap;font-size:.83rem">
+                <div><strong>Bill To:</strong><br>${(c.billTo||'—').replace(/\n/g,'<br>')}</div>
+                <div><strong>Ship To:</strong><br>${(c.shipTo||'—').replace(/\n/g,'<br>')}</div>
+                <div><strong>Order Date:</strong><br><strong>${fmtDate(c.orderDate)}</strong></div>
+                <div><strong>Ship Date:</strong><br><span style="color:var(--brand);font-weight:700">${fmtDate(c.shipDate)}</span></div>
+                <div><strong>Ship Instructions:</strong><br>${c.shipInstructions||'—'}</div>
+                <div><strong>Entered By:</strong><br><span style="font-family:monospace;background:#e8f0fb;padding:2px 8px;border-radius:4px;font-size:.82rem;font-weight:700;color:var(--brand)">${getRep(c)}</span></div>
+              </div>
+              <a href="/pdf/so/${c.soNumber}" target="_blank"
+                 style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:#dc2626;color:#fff;border-radius:6px;font-size:.8rem;font-weight:700;text-decoration:none;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.2);flex-shrink:0">
+                📄 View PDF
+              </a>
+            </div>
+            <table class="line-items-table">
+              <thead><tr><th>Item #</th><th>Description</th><th style="text-align:right">Qty</th><th>UOM</th><th style="text-align:right">Unit Price</th><th style="text-align:right">Extended</th></tr></thead>
+              <tbody id="hl-${rid}"><tr><td colspan="6" style="text-align:center;color:var(--muted);padding:12px;font-style:italic">Click ▶ Detail to load line items</td></tr></tbody>
+            </table>
+            <div style="text-align:right;margin-top:10px;font-size:.88rem;font-weight:700;color:var(--brand)">Total Due: ${fmt$(c.total)}</div>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+async function toggleHomeDetail(rid, soNum) {
+  const detailRow = document.getElementById('hd-' + rid);
+  const btn       = document.querySelector(`#hr-${rid} .detail-btn`);
+  if (!detailRow) return;
+
+  if (detailRow.style.display === 'none') {
+    detailRow.style.display = 'table-row';
+    if (btn) btn.textContent = '▼ Hide';
+
+    const c          = CONFIRMATIONS.find(x => x.soNumber === soNum);
+    const linesTbody = document.getElementById('hl-' + rid);
+
+    if (c && (!c.lines || c.lines.length === 0)) {
+      if (linesTbody) linesTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:12px;color:var(--muted)">⏳ Loading…</td></tr>';
+      try {
+        const res   = await fetch(`${SERVER}/api/lines/${soNum}`, {signal: AbortSignal.timeout(8000)});
+        const lines = await res.json();
+        c.lines = lines;
+        if (linesTbody) linesTbody.innerHTML = renderLineItemRows(lines);
+      } catch {
+        if (linesTbody) linesTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:12px;color:var(--red)">⚠ Failed to load line items</td></tr>';
+      }
+    } else if (c) {
+      if (linesTbody) linesTbody.innerHTML = renderLineItemRows(c.lines || []);
+    }
+  } else {
+    detailRow.style.display = 'none';
+    if (btn) btn.textContent = '▶ Detail';
+  }
+}
+
+// Shared line-item row renderer (used by Home, Search, Shipping tabs)
+function renderLineItemRows(lines) {
+  if (!lines || !lines.length) {
+    return '<tr><td colspan="6" style="text-align:center;padding:12px;color:var(--muted);font-style:italic">No line items found.</td></tr>';
+  }
+  return lines.map(l => `
+    <tr>
+      <td style="font-family:monospace;font-size:.78rem">${l.item||''}</td>
+      <td>${l.desc||''}</td>
+      <td style="text-align:right">${l.qty!=null?l.qty:''}</td>
+      <td>${l.uom||''}</td>
+      <td style="text-align:right">${l.unitPrice!=null?fmt$(l.unitPrice):''}</td>
+      <td style="text-align:right;font-weight:600;color:${l.extended<0?'var(--red)':'var(--green)'}">${fmt$(l.extended)}</td>
+    </tr>`).join('');
+}
+
+function renderKPIs(data) {
+  const el = document.getElementById('kpiRow');
+  if (!el) return;
+  const total = data.reduce((s,c)=>s+c.total,0);
+  const customers = new Set(data.map(c=>c.custCode)).size;
+  const dates = new Set(data.map(c=>c.orderDate)).size;
+  const avg = data.length ? total/data.length : 0;
+
+  el.innerHTML = `
+    <div class="kpi"><div class="kpi-label">Total Sales Value</div><div class="kpi-value">${fmt$(total)}</div><div class="kpi-sub">${data.length} confirmation${data.length!==1?'s':''}</div></div>
+    <div class="kpi"><div class="kpi-label">Avg Order Value</div><div class="kpi-value">${fmt$(avg)}</div><div class="kpi-sub">per confirmation</div></div>
+    <div class="kpi"><div class="kpi-label">Customers</div><div class="kpi-value">${customers}</div><div class="kpi-sub">active in period</div></div>
+    <div class="kpi"><div class="kpi-label">Order Days</div><div class="kpi-value">${dates}</div><div class="kpi-sub">unique order dates</div></div>
+    <div class="kpi"><div class="kpi-label">Largest Order</div><div class="kpi-value">${fmt$(Math.max(...data.map(c=>c.total)))}</div><div class="kpi-sub">${data.reduce((a,b)=>b.total>a.total?b:a).soNumber}</div></div>
+  `;
+}
+
+// ════════════════════════════════════════════
+//  TABLE
+// ════════════════════════════════════════════
+function applyFilters() {
+  const cust = document.getElementById('filterCustomer').value;
+  const year = document.getElementById('filterYear').value;
+  const month = document.getElementById('filterMonth').value;
+  const day = document.getElementById('filterDay').value;
+  const po = document.getElementById('filterPO').value.trim().toLowerCase();
+
+  filteredData = CONFIRMATIONS.filter(c => {
+    const [y,m,d] = c.orderDate.split('-');
+    if (cust && c.customerName !== cust) return false;
+    if (year && y !== year) return false;
+    if (month && parseInt(m) !== parseInt(month)) return false;
+    if (day && parseInt(d) !== parseInt(day)) return false;
+    if (po && !c.soNumber.toLowerCase().includes(po) && !c.custPO.toLowerCase().includes(po)) return false;
+    return true;
+  });
+
+  currentPage = 0;
+  sortTable(sortCol, true);
+  renderKPIs(filteredData);
+}
+
+function resetFilters() {
+  ['filterCustomer','filterYear','filterMonth','filterDay'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('filterPO').value = '';
+  filteredData = [...CONFIRMATIONS];
+  sortCol = 'orderDate'; sortDir = 1;
+  currentPage = 0;
+  renderTable();
+  renderKPIs(filteredData);
+}
+
+function sortTable(col, preserveDir=false) {
+  if (!preserveDir) {
+    sortDir = col === sortCol ? -sortDir : 1;
+    currentPage = 0;  // reset to first page when user clicks a column header
+  }
+  sortCol = col;
+  filteredData.sort((a,b) => {
+    let av = a[col], bv = b[col];
+    if (typeof av === 'string') return av.localeCompare(bv) * sortDir;
+    return (av - bv) * sortDir;
+  });
+  renderTable();
+}
+
+function renderTable() {
+  const tbody = document.getElementById('confirmBody');
+  const noRes = document.getElementById('noResults');
+  const total  = filteredData.length;
+  const pages  = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (currentPage >= pages) currentPage = pages - 1;
+
+  const start  = currentPage * PAGE_SIZE;
+  const pageData = filteredData.slice(start, start + PAGE_SIZE);
+
+  document.getElementById('resultsCount').textContent =
+    total <= PAGE_SIZE
+      ? `${total} of ${CONFIRMATIONS.length} records`
+      : `${start + 1}–${Math.min(start + PAGE_SIZE, total)} of ${total} (${CONFIRMATIONS.length} total)`;
+
+  if (!total) { tbody.innerHTML=''; noRes.style.display='block'; renderPagination(0,1); return; }
+  noRes.style.display = 'none';
+  expandedRows.clear();
+
+  tbody.innerHTML = pageData.map((c, i) => {
+    const lineCount = c.lineCount != null ? c.lineCount : (c.lines ? c.lines.length : '…');
+    return `
+    <tr id="row-${i}">
+      <td><strong>${c.soNumber}</strong></td>
+      <td>${fmtDate(c.orderDate)}</td>
+      <td>${custBadge(c.custCode)} ${custShortName(c.customerName)}</td>
+      <td style="font-family:monospace;font-size:.82rem">${c.custPO}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;font-size:.81rem">${(c.shipTo||'').split('\n')[0]}<br><span style="color:var(--muted);font-size:.75rem">${(c.shipTo||'').split('\n').slice(1).join(', ')}</span></td>
+      <td><span class="ship-chip">${fmtDate(c.shipDate)}</span></td>
+      <td style="font-size:.8rem">${c.warehouse||'—'}</td>
+      <td class="amount amount-positive">${fmt$(c.total)}</td>
+      <td style="text-align:center;color:var(--muted)">${lineCount}</td>
+      <td><button class="detail-btn" onclick="toggleDetail(${i})">▶ Detail</button></td>
+    </tr>
+    <tr id="detail-${i}" style="display:none" class="detail-row">
+      <td colspan="10"><div class="detail-inner" id="detail-inner-${i}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+          <div style="display:flex;gap:30px;flex-wrap:wrap;font-size:.83rem">
+            <div><strong>Bill To:</strong><br>${(c.billTo||'—').replace(/\n/g,'<br>')}</div>
+            <div><strong>Ship To:</strong><br>${(c.shipTo||'—').replace(/\n/g,'<br>')}</div>
+            <div><strong>Ship Date:</strong><br><span style="color:var(--brand);font-weight:700">${fmtDate(c.shipDate)}</span></div>
+            <div><strong>Ship Instructions:</strong><br>${c.shipInstructions||'—'}</div>
+            <div><strong>Entered By:</strong><br><span style="font-family:monospace;background:#e8f0fb;padding:2px 8px;border-radius:4px;font-size:.82rem;font-weight:700;color:var(--brand)">${getRep(c)}</span></div>
+          </div>
+          <a href="/pdf/so/${c.soNumber}" target="_blank"
+             style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:#dc2626;color:#fff;border-radius:6px;font-size:.8rem;font-weight:700;text-decoration:none;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.2);flex-shrink:0"
+             title="Open original confirmation PDF">
+            📄 View PDF
+          </a>
+        </div>
+        <table class="line-items-table">
+          <thead><tr><th>Item #</th><th>Description</th><th style="text-align:right">Qty</th><th>UOM</th><th style="text-align:right">Unit Price</th><th style="text-align:right">Extended</th></tr></thead>
+          <tbody id="lines-tbody-${i}"><tr><td colspan="6" style="text-align:center;color:var(--muted);padding:12px;font-style:italic">Click ▶ Detail to load line items</td></tr></tbody>
+        </table>
+        <div style="text-align:right;margin-top:10px;font-size:.88rem;font-weight:700;color:var(--brand)">Total Due: ${fmt$(c.total)}</div>
+      </div></td>
+    </tr>`;
+  }).join('');
+
+  renderPagination(total, pages);
+}
+
+function renderLinesIntoRow(i, lines) {
+  const tbody = document.getElementById(`lines-tbody-${i}`);
+  if (!tbody) return;
+  if (!lines || !lines.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:12px;font-style:italic">No line items found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = lines.map(l => `
+    <tr>
+      <td style="font-family:monospace;font-size:.78rem">${l.item||''}</td>
+      <td>${l.desc||''}</td>
+      <td style="text-align:right">${l.qty!=null?l.qty:''}</td>
+      <td>${l.uom||''}</td>
+      <td style="text-align:right">${l.unitPrice!=null?fmt$(l.unitPrice):''}</td>
+      <td style="text-align:right;font-weight:600;color:${l.extended<0?'var(--red)':'var(--green)'}">${fmt$(l.extended)}</td>
+    </tr>`).join('');
+}
+
+function renderPagination(total, pages) {
+  const pg = document.getElementById('pagination');
+  if (!pg) return;
+  if (pages <= 1) { pg.innerHTML = ''; return; }
+
+  const p = currentPage;
+  let html = `<span class="pg-info">Page ${p+1} of ${pages}</span>`;
+  html += `<button class="pg-btn" onclick="goPage(0)" ${p===0?'disabled':''}>«</button>`;
+  html += `<button class="pg-btn" onclick="goPage(${p-1})" ${p===0?'disabled':''}>‹ Prev</button>`;
+
+  // Show up to 5 page numbers centered around current
+  const start = Math.max(0, Math.min(p - 2, pages - 5));
+  const end   = Math.min(pages, start + 5);
+  for (let n = start; n < end; n++) {
+    html += `<button class="pg-btn${n===p?' active':''}" onclick="goPage(${n})">${n+1}</button>`;
+  }
+
+  html += `<button class="pg-btn" onclick="goPage(${p+1})" ${p===pages-1?'disabled':''}>Next ›</button>`;
+  html += `<button class="pg-btn" onclick="goPage(${pages-1})" ${p===pages-1?'disabled':''}>»</button>`;
+  pg.innerHTML = html;
+}
+
+function goPage(n) {
+  currentPage = n;
+  expandedRows.clear();
+  renderTable();
+  document.getElementById('confirmTable').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function toggleDetail(i) {
+  const row = document.getElementById(`detail-${i}`);
+  const btn = document.querySelector(`#row-${i} .detail-btn`);
+  if (!row) return;
+
+  if (row.style.display === 'none') {
+    row.style.display = 'table-row';
+    btn.textContent = '▼ Hide';
+    expandedRows.add(i);
+
+    // Lazy-load lines from server if not already loaded
+    const c = filteredData[currentPage * PAGE_SIZE + i];
+    if (c && (!c.lines || c.lines.length === 0)) {
+      const linesTbody = document.getElementById(`lines-tbody-${i}`);
+      if (linesTbody) linesTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:12px">⏳ Loading…</td></tr>';
+      try {
+        const res = await fetch(`${SERVER}/api/lines/${c.soNumber}`, { signal: AbortSignal.timeout(8000) });
+        const lines = await res.json();
+        c.lines = lines;   // cache on the object so re-opens are instant
+        // Also update lineCount display in the summary column
+        const lineCell = document.querySelector(`#row-${i} td:nth-child(9)`);
+        if (lineCell) lineCell.textContent = lines.length;
+        renderLinesIntoRow(i, lines);
+      } catch {
+        const linesTbody2 = document.getElementById(`lines-tbody-${i}`);
+        if (linesTbody2) linesTbody2.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--red);padding:12px">⚠ Failed to load line items. Is the server running?</td></tr>';
+      }
+    } else if (c && c.lines && c.lines.length > 0) {
+      renderLinesIntoRow(i, c.lines);
+    }
+  } else {
+    row.style.display = 'none';
+    btn.textContent = '▶ Detail';
+    expandedRows.delete(i);
+  }
+}
+
+// ════════════════════════════════════════════
+//  DAILY CHARTS
+// ════════════════════════════════════════════
+function initDailyCharts() {
+  const ctx1 = document.getElementById('dailyBarChart').getContext('2d');
+  const ctx2 = document.getElementById('dailyOrderCount').getContext('2d');
+  barChart = new Chart(ctx1, { type:'bar', data:{labels:[],datasets:[]}, options: chartOpts('$') });
+  countChart = new Chart(ctx2, { type:'bar', data:{labels:[],datasets:[]}, options: chartOpts('#') });
+  updateDailyChart();
+  updateDailySummaryTable();
+}
+
+function chartOpts(prefix) {
+  return {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ position:'bottom', labels:{font:{size:11}} } },
+    scales:{
+      x:{ stacked:false, grid:{display:false}, ticks:{font:{size:11}} },
+      y:{ ticks:{ callback: v => prefix==='$' ? '$'+v.toLocaleString() : v, font:{size:11} }, grid:{color:'#e8eef5'} }
+    }
+  };
+}
+
+function updateDailyChart() {
+  const custFilter  = document.getElementById('dailyFilterCustomer').value;
+  const monthFilter = document.getElementById('dailyFilterMonth').value;
+  const yearFilter  = document.getElementById('dailyFilterYear') ? document.getElementById('dailyFilterYear').value : '';
+
+  // Filter current-year data
+  let data = CONFIRMATIONS.filter(c => {
+    if (custFilter  && c.customerName !== custFilter)               return false;
+    const parts = c.orderDate.split('-');
+    if (yearFilter  && parts[0] !== yearFilter)                     return false;
+    if (monthFilter && parseInt(parts[1]) !== parseInt(monthFilter)) return false;
+    return true;
+  });
+
+  const dates     = [...new Set(data.map(c=>c.orderDate))].sort();
+  const customers = [...new Set(data.map(c=>c.customerName))];
+
+  const barDatasets = customers.map(cust => ({
+    type: 'bar',
+    label: custShortName(cust),
+    data: dates.map(d => data.filter(c=>c.orderDate===d&&c.customerName===cust).reduce((s,c)=>s+c.total,0)),
+    backgroundColor: custColors[cust] || '#888',
+    borderRadius: 4,
+    order: 1
+  }));
+
+  const countDatasets = customers.map(cust => ({
+    type: 'bar',
+    label: custShortName(cust),
+    data: dates.map(d => data.filter(c=>c.orderDate===d&&c.customerName===cust).length),
+    backgroundColor: custColors[cust] || '#888',
+    borderRadius: 4,
+    order: 1
+  }));
+
+  // Prior-year overlay: map each current date to same calendar date one year back
+  if (showPriorYear && yearFilter) {
+    const priorYear = parseInt(yearFilter) - 1;
+    const pyTotals  = dates.map(d => {
+      const priorDate = d.replace(/^\d{4}/, String(priorYear));
+      return CONFIRMATIONS.filter(c => c.orderDate === priorDate &&
+        (!custFilter  || c.customerName === custFilter) &&
+        (!monthFilter || parseInt(c.orderDate.split('-')[1]) === parseInt(monthFilter))
+      ).reduce((s,c) => s+c.total, 0);
+    });
+    const pyCounts = dates.map(d => {
+      const priorDate = d.replace(/^\d{4}/, String(priorYear));
+      return CONFIRMATIONS.filter(c => c.orderDate === priorDate &&
+        (!custFilter  || c.customerName === custFilter) &&
+        (!monthFilter || parseInt(c.orderDate.split('-')[1]) === parseInt(monthFilter))
+      ).length;
+    });
+    const lineStyle = {
+      type: 'line', borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,.12)',
+      borderWidth: 2.5, borderDash: [6, 4], pointRadius: 4, pointBackgroundColor: '#6366f1',
+      fill: false, tension: 0.35, order: 0
+    };
+    barDatasets.push(Object.assign({}, lineStyle, { label: `${priorYear} Total ($)`, data: pyTotals }));
+    countDatasets.push(Object.assign({}, lineStyle, { label: `${priorYear} Count`, data: pyCounts }));
+  }
+
+  barChart.data.labels   = dates.map(fmtDate);
+  barChart.data.datasets = barDatasets;
+  barChart.update();
+
+  countChart.data.labels   = dates.map(fmtDate);
+  countChart.data.datasets = countDatasets;
+  countChart.update();
+
+  updateDailySummaryTable(data, dates, customers);
+}
+
+function updateDailySummaryTable(data, dates, customers) {
+  if (!data) {
+    data = CONFIRMATIONS;
+    dates = [...new Set(data.map(c=>c.orderDate))].sort();
+    customers = [...new Set(data.map(c=>c.customerName))];
+  }
+  const rows = [];
+  dates.forEach(d => {
+    customers.forEach(cust => {
+      const orders = data.filter(c=>c.orderDate===d&&c.customerName===cust);
+      if (!orders.length) return;
+      const total = orders.reduce((s,c)=>s+c.total,0);
+      rows.push({ date:d, cust, count:orders.length, total, avg:total/orders.length });
+    });
+  });
+
+  document.getElementById('dailySummaryBody').innerHTML = rows.map(r=>`
+    <tr>
+      <td>${fmtDate(r.date)}</td>
+      <td>${custShortName(r.cust)}</td>
+      <td style="text-align:right">${r.count}</td>
+      <td style="text-align:right;font-weight:600;color:var(--green)">${fmt$(r.total)}</td>
+      <td style="text-align:right">${fmt$(r.avg)}</td>
+    </tr>
+  `).join('');
+}
+
+// ════════════════════════════════════════════
+//  CUSTOMER CHARTS
+// ════════════════════════════════════════════
+function initCustomerCharts() {
+  // Destroy existing charts so Chart.js doesn't stack them on re-render
+  if (pieChart)     { pieChart.destroy();     pieChart     = null; }
+  if (custBarChart) { custBarChart.destroy(); custBarChart = null; }
+
+  const customers = [...new Set(CONFIRMATIONS.map(c=>c.customerName))];
+  const totals = customers.map(cust => CONFIRMATIONS.filter(c=>c.customerName===cust).reduce((s,c)=>s+c.total,0));
+  // Assign colors: known ones get brand colors, new ones get a rotating palette
+  const extraPalette = ['#0891b2','#be123c','#65a30d','#7c3aed','#0d9488','#c2410c'];
+  let extraIdx = 0;
+  const colors = customers.map(c => custColors[c] || extraPalette[extraIdx++ % extraPalette.length]);
+  const labels = customers.map(c=>custShortName(c));
+
+  const ctx1 = document.getElementById('customerPieChart').getContext('2d');
+  pieChart = new Chart(ctx1, {
+    type:'doughnut',
+    data:{ labels, datasets:[{ data:totals, backgroundColor:colors, borderWidth:2, borderColor:'#fff' }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{font:{size:11}} } } }
+  });
+
+  const ctx2 = document.getElementById('customerBarChart').getContext('2d');
+  custBarChart = new Chart(ctx2, {
+    type:'bar',
+    data:{ labels, datasets:[{ label:'Total Sales ($)', data:totals, backgroundColor:colors, borderRadius:5 }] },
+    options:{
+      responsive:true, maintainAspectRatio:false, indexAxis:'y',
+      plugins:{ legend:{display:false} },
+      scales:{ x:{ ticks:{ callback: v=>'$'+v.toLocaleString(), font:{size:11} }, grid:{color:'#e8eef5'} }, y:{ grid:{display:false}, ticks:{font:{size:11}} } }
+    }
+  });
+
+  // Customer summary table
+  const rows = customers.map(cust => {
+    const orders = CONFIRMATIONS.filter(c=>c.customerName===cust);
+    const total = orders.reduce((s,c)=>s+c.total,0);
+    return { cust, code: orders[0].custCode, count:orders.length, total, avg:total/orders.length, max:Math.max(...orders.map(c=>c.total)) };
+  }).sort((a,b)=>b.total-a.total);
+
+  document.getElementById('customerSummaryBody').innerHTML = rows.map(r=>`
+    <tr>
+      <td><strong>${custShortName(r.cust)}</strong></td>
+      <td>${custBadge(r.code)}</td>
+      <td style="text-align:right">${r.count}</td>
+      <td style="text-align:right;font-weight:700;color:var(--green)">${fmt$(r.total)}</td>
+      <td style="text-align:right">${fmt$(r.avg)}</td>
+      <td style="text-align:right">${fmt$(r.max)}</td>
+    </tr>
+  `).join('');
+}
+
+// ════════════════════════════════════════════
+//  SHIPPING TAB
+// ════════════════════════════════════════════
+function daysToShip(c) {
+  return Math.round((new Date(c.shipDate) - new Date(c.orderDate)) / 86400000);
+}
+
+function daysPill(n) {
+  const cls = n <= 1 ? 'days-fast' : n <= 3 ? 'days-mid' : 'days-slow';
+  return `<span class="days-pill ${cls}">${n} day${n===1?'':'s'}</span>`;
+}
+
+function renderShippingTab() {
+  renderWarehouseSection();
+  renderDaysToShipTable();
+  renderSplitShipments();
+  buildTNSkus();
+  renderTNSkus();
+}
+
+function renderWarehouseSection() {
+  // Use KPI-filtered data so the chart reflects the active KPI selection
+  const source = getKPIFiltered();
+  const wh = {};
+  source.forEach(c => {
+    const w = c.warehouse || 'Unknown';
+    if (!wh[w]) wh[w] = { count:0, total:0, customers:new Set() };
+    wh[w].count++;
+    wh[w].total += c.total;
+    wh[w].customers.add(c.custCode);
+  });
+  shipWHLabels = Object.keys(wh).sort((a,b) => wh[b].count - wh[a].count);
+
+  if (shipWHChart) shipWHChart.destroy();
+  const ctx = document.getElementById('warehouseChart');
+  if (!ctx) return;
+
+  shipWHChart = new Chart(ctx.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: shipWHLabels,
+      datasets: [{
+        label: '# Orders',
+        data: shipWHLabels.map(w => wh[w].count),
+        backgroundColor: whBarColors(),
+        borderRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false },
+        tooltip: { callbacks: { footer: items => 'Click to filter Days to Ship' } }
+      },
+      scales: { y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } } },
+      onHover: (e, els) => { ctx.style.cursor = els.length ? 'pointer' : 'default'; },
+      onClick: (e, els) => {
+        if (!els.length) { clearWhFilter(); return; }
+        const clicked = shipWHLabels[els[0].index];
+        shipWHFilter = (shipWHFilter === clicked) ? null : clicked;
+        updateWhFilterUI();
+        sortAndRenderShip();
+      }
+    }
+  });
+
+  // Warehouse summary table — rows clickable too
+  document.getElementById('warehouseSummaryBody').innerHTML = shipWHLabels.map((w,i) => {
+    const isActive = shipWHFilter === w;
+    return `
+    <tr onclick="setWhFilter('${w}')" style="cursor:pointer${isActive?' background:#dbeafe':''}" title="Filter Days to Ship to ${w}">
+      <td><code style="font-size:.82rem;font-weight:700;color:${WH_PALETTE[i%7]}">${w}</code></td>
+      <td style="text-align:right;font-weight:700">${wh[w].count}</td>
+      <td style="text-align:right;color:var(--green);font-weight:600">${fmt$(wh[w].total)}</td>
+      <td style="font-size:.8rem">${[...wh[w].customers].map(c=>custBadge(c)).join(' ')}</td>
+    </tr>`;
+  }).join('');
+}
+
+function whBarColors() {
+  return shipWHLabels.map((w,i) => {
+    const base = WH_PALETTE[i%7];
+    if (!shipWHFilter) return base;
+    return w === shipWHFilter ? base : base + '44'; // dim unselected
+  });
+}
+
+function setWhFilter(w) {
+  shipWHFilter = (shipWHFilter === w) ? null : w;
+  updateWhFilterUI();
+  sortAndRenderShip();
+}
+
+function clearWhFilter() {
+  shipWHFilter = null;
+  updateWhFilterUI();
+  renderKPICards();   // refresh "Total Orders" active state
+  sortAndRenderShip();
+}
+
+function updateWhFilterUI() {
+  // Update filter banner
+  const bar = document.getElementById('shipWhFilterBar');
+  const lbl = document.getElementById('shipWhFilterLabel');
+  if (shipWHFilter) {
+    lbl.textContent = shipWHFilter;
+    bar.style.display = 'flex';
+  } else {
+    bar.style.display = 'none';
+  }
+  // Update bar colors and table row highlights
+  if (shipWHChart) {
+    shipWHChart.data.datasets[0].backgroundColor = whBarColors();
+    shipWHChart.update('none'); // 'none' = no animation for instant response
+  }
+  // Re-highlight table rows
+  document.querySelectorAll('#warehouseSummaryBody tr').forEach((tr, i) => {
+    tr.style.background = (shipWHFilter === shipWHLabels[i]) ? '#dbeafe' : '';
+  });
+}
+
+// ── Filter helpers ───────────────────────────────────────────────
+function getKPIFiltered() {
+  if (!shipKPIFilter) return shipData;
+  return shipData.filter(c => shipKPIFilter.fn(c));
+}
+function getFinalData() {
+  const kpi = getKPIFiltered();
+  return shipWHFilter ? kpi.filter(c => c.warehouse === shipWHFilter) : kpi;
+}
+
+function setShipKPIFilter(key) {
+  const { avg, minD, maxD } = shipKPIStats;
+  const defs = {
+    'above_avg': { label: `Above avg (>${Math.round(avg)} days)`, fn: c => c.dts > avg },
+    'fastest':   { label: `Fastest (${minD} day${minD===1?'':'s'})`,    fn: c => c.dts === minD },
+    'slowest':   { label: `Slowest (${maxD} day${maxD===1?'':'s'})`,    fn: c => c.dts === maxD },
+    'fast':      { label: 'Same/Next Day (≤1 day)',                      fn: c => c.dts <= 1 },
+    'all':       null,
+  };
+  shipKPIFilter = (shipKPIFilter && shipKPIFilter.key === key) || key === 'all'
+    ? null
+    : { key, ...defs[key] };
+  renderKPICards();
+  renderWarehouseSection();   // chart rebuilds from KPI-filtered data
+  sortAndRenderShip();
+}
+
+function clearAllShipFilters() {
+  shipKPIFilter = null;
+  shipWHFilter  = null;
+  renderKPICards();
+  renderWarehouseSection();
+  updateWhFilterUI();
+  sortAndRenderShip();
+}
+
+function renderKPICards() {
+  const { avg, minD, maxD, sameDay } = shipKPIStats;
+  const activeKey = shipKPIFilter ? shipKPIFilter.key : null;
+  const kpi = (key, label, value, sub, valueColor='var(--brand)', hint='Click to filter') => `
+    <div class="kpi clickable${activeKey===key?' kpi-active':''}" onclick="setShipKPIFilter('${key}')" title="${hint}">
+      <div class="kpi-label">${label}</div>
+      <div class="kpi-value" style="color:${valueColor}">${value}</div>
+      <div class="kpi-sub">${sub}</div>
+      <div class="kpi-filter-hint">${activeKey===key?'✓ active — click to clear':hint}</div>
+    </div>`;
+  document.getElementById('shipKPIs').innerHTML =
+    kpi('above_avg', 'Avg Days to Ship', avg.toFixed(1), 'calendar days', 'var(--brand)', 'Show above-average') +
+    kpi('fastest',   'Fastest',          minD,           `day${minD===1?'':'s'}`, 'var(--green)', 'Show fastest orders') +
+    kpi('slowest',   'Slowest',          maxD,           `day${maxD===1?'':'s'}`, 'var(--red)',   'Show slowest orders') +
+    kpi('fast',      'Same/Next Day',    sameDay,        'orders ≤ 1 day', 'var(--brand)', 'Show fast orders') +
+    `<div class="kpi clickable${!activeKey&&!shipWHFilter?' kpi-active':''}" onclick="clearAllShipFilters()" title="Clear all filters">
+      <div class="kpi-label">Total Orders</div>
+      <div class="kpi-value">${shipData.length}</div>
+      <div class="kpi-sub">all orders</div>
+      <div class="kpi-filter-hint">${!activeKey&&!shipWHFilter?'Showing all':'Click to clear all filters'}</div>
+    </div>`;
+}
+
+function renderDaysToShipTable() {
+  shipData = CONFIRMATIONS.map(c => ({ ...c, dts: daysToShip(c) }));
+  const avg    = shipData.reduce((s,c)=>s+c.dts,0) / shipData.length;
+  const minD   = Math.min(...shipData.map(c=>c.dts));
+  const maxD   = Math.max(...shipData.map(c=>c.dts));
+  const sameDay = shipData.filter(c=>c.dts<=1).length;
+  shipKPIStats = { avg, minD, maxD, sameDay };
+  renderKPICards();
+  sortAndRenderShip();
+}
+
+function sortShip(col) {
+  if (shipSortCol === col) shipSortDir *= -1;
+  else { shipSortCol = col; shipSortDir = (col==='dts') ? -1 : 1; }
+  shipPage = 0;
+  sortAndRenderShip();
+}
+
+function dtsFilterMatch(dts) {
+  const f = (document.getElementById('dtsFilter') || {}).value || '';
+  if (!f) return true;
+  if (f === '0')   return dts === 0;
+  if (f === '1')   return dts === 1;
+  if (f === '2-3') return dts >= 2 && dts <= 3;
+  if (f === '4-7') return dts >= 4 && dts <= 7;
+  if (f === '8+')  return dts >= 8;
+  return true;
+}
+
+function goShipPage(n) {
+  shipPage = n;
+  sortAndRenderShip();
+}
+
+function sortAndRenderShip() {
+  const sorted = [...getFinalData()]
+    .filter(c => dtsFilterMatch(c.dts))
+    .sort((a,b) => {
+      let av = a[shipSortCol], bv = b[shipSortCol];
+      if (typeof av === 'string') av = av.toLowerCase(), bv = bv.toLowerCase();
+      return av < bv ? -shipSortDir : av > bv ? shipSortDir : 0;
+    });
+
+  const total = sorted.length;
+  const pages = Math.ceil(total / SHIP_PAGE_SIZE);
+  if (shipPage >= pages) shipPage = Math.max(0, pages - 1);
+  const start = shipPage * SHIP_PAGE_SIZE;
+  const page  = sorted.slice(start, start + SHIP_PAGE_SIZE);
+
+  // Pagination controls
+  const pgEl = document.getElementById('shipPagination');
+  if (pgEl) {
+    if (pages <= 1) {
+      pgEl.innerHTML = total > 0
+        ? `<span class="pg-info">Showing all ${total} orders</span>` : '';
+    } else {
+      const prevDis = shipPage === 0 ? 'disabled' : '';
+      const nextDis = shipPage >= pages-1 ? 'disabled' : '';
+      let btns = `<button class="pg-btn" onclick="goShipPage(${shipPage-1})" ${prevDis}>‹ Prev</button>`;
+      for (let p = 0; p < pages; p++) {
+        if (pages > 7 && Math.abs(p - shipPage) > 2 && p !== 0 && p !== pages-1) {
+          if (p === 1 || p === pages-2) btns += `<span class="pg-info">…</span>`;
+          continue;
+        }
+        btns += `<button class="pg-btn${p===shipPage?' active':''}" onclick="goShipPage(${p})">${p+1}</button>`;
+      }
+      btns += `<button class="pg-btn" onclick="goShipPage(${shipPage+1})" ${nextDis}>Next ›</button>`;
+      btns += `<span class="pg-info">${start+1}–${Math.min(start+SHIP_PAGE_SIZE,total)} of ${total}</span>`;
+      pgEl.innerHTML = btns;
+    }
+  }
+
+  document.getElementById('daysToShipBody').innerHTML = page.map((c,i) => {
+    const expanded = shipExpandedRows.has(c.soNumber);
+    const detailHtml = `
+      <div class="detail-inner">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+          <div style="display:flex;gap:30px;flex-wrap:wrap;font-size:.83rem">
+            <div><strong>Bill To:</strong><br>${c.billTo.replace(/\n/g,'<br>')}</div>
+            <div><strong>Ship To:</strong><br>${c.shipTo.replace(/\n/g,'<br>')}</div>
+            <div><strong>Ship Date:</strong><br><span style="color:var(--brand);font-weight:700">${fmtDate(c.shipDate)}</span></div>
+            <div><strong>Ship Instructions:</strong><br>${c.shipInstructions}</div>
+            <div><strong>Entered By:</strong><br><span style="font-family:monospace;background:#e8f0fb;padding:2px 8px;border-radius:4px;font-size:.82rem;font-weight:700;color:var(--brand)">${getRep(c)}</span></div>
+          </div>
+          <a href="/pdf/so/${c.soNumber}" target="_blank"
+             style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:#dc2626;color:#fff;border-radius:6px;font-size:.8rem;font-weight:700;text-decoration:none;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.2);flex-shrink:0">
+            📄 View PDF
+          </a>
+        </div>
+        <table class="line-items-table">
+          <thead><tr><th>Item #</th><th>Description</th><th style="text-align:right">Qty</th><th>UOM</th><th style="text-align:right">Unit Price</th><th style="text-align:right">Extended</th></tr></thead>
+          <tbody>${c.lines && c.lines.length
+            ? c.lines.map(l=>`
+              <tr>
+                <td style="font-family:monospace;font-size:.78rem">${l.item||''}</td>
+                <td>${l.desc||''}</td>
+                <td style="text-align:right">${l.qty??''}</td>
+                <td>${l.uom||''}</td>
+                <td style="text-align:right">${l.unitPrice!=null?fmt$(l.unitPrice):''}</td>
+                <td style="text-align:right;font-weight:600;${l.extended<0?'color:var(--red)':''}">${fmt$(l.extended)}</td>
+              </tr>`).join('')
+            : '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:12px;font-style:italic">Click row to load line items</td></tr>'}</tbody>
+        </table>
+        <div style="text-align:right;padding-top:8px;font-weight:700;font-size:.9rem;color:var(--green)">Order Total: ${fmt$(c.total)}</div>
+      </div>`;
+    return `
+      <tr id="ship-row-${i}" onclick="toggleShipDetail('${c.soNumber}')"
+          style="cursor:pointer${expanded?' background:#e8f0fb':''}" title="Click to view order details">
+        <td><strong>${c.soNumber}</strong></td>
+        <td>${custBadge(c.custCode)}</td>
+        <td>${fmtDate(c.orderDate)}</td>
+        <td>${fmtDate(c.shipDate)}</td>
+        <td style="text-align:center">${daysPill(c.dts)}</td>
+        <td><code style="font-size:.8rem">${c.warehouse||'—'}</code></td>
+        <td style="font-size:.8rem;color:var(--muted)">${c.shipInstructions}</td>
+      </tr>
+      <tr id="ship-detail-${c.soNumber}" class="detail-row" style="display:${expanded?'table-row':'none'}">
+        <td colspan="7">${detailHtml}</td>
+      </tr>`;
+  }).join('');
+}
+
+async function toggleShipDetail(soNum) {
+  const row = document.getElementById('ship-detail-'+soNum);
+  if (!row) return;
+  const isOpen = shipExpandedRows.has(soNum);
+  if (isOpen) {
+    shipExpandedRows.delete(soNum);
+    row.style.display = 'none';
+  } else {
+    shipExpandedRows.add(soNum);
+    row.style.display = 'table-row';
+
+    // Lazy-load lines if not yet fetched
+    const conf = CONFIRMATIONS.find(c => c.soNumber === soNum);
+    if (conf && (!conf.lines || conf.lines.length === 0)) {
+      const linesTbody = row.querySelector('tbody');
+      if (linesTbody) linesTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:12px">⏳ Loading…</td></tr>';
+      try {
+        const res = await fetch(`${SERVER}/api/lines/${soNum}`, { signal: AbortSignal.timeout(8000) });
+        const lines = await res.json();
+        conf.lines = lines;  // cache on the CONFIRMATIONS record
+        // Also update the shipData copy
+        const sd = shipData.find(c => c.soNumber === soNum);
+        if (sd) sd.lines = lines;
+        // Re-render detail row content in place
+        if (linesTbody) linesTbody.innerHTML = (lines.length ? lines : []).map(l => `
+          <tr>
+            <td style="font-family:monospace;font-size:.78rem">${l.item||''}</td>
+            <td>${l.desc||''}</td>
+            <td style="text-align:right">${l.qty??''}</td>
+            <td>${l.uom||''}</td>
+            <td style="text-align:right">${l.unitPrice!=null?fmt$(l.unitPrice):''}</td>
+            <td style="text-align:right;font-weight:600;${l.extended<0?'color:var(--red)':''}">${fmt$(l.extended)}</td>
+          </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:12px;font-style:italic">No line items found.</td></tr>';
+      } catch {
+        const linesTbody2 = row.querySelector('tbody');
+        if (linesTbody2) linesTbody2.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--red);padding:12px">⚠ Failed to load. Is the server running?</td></tr>';
+      }
+    }
+  }
+}
+
+let splitPage = 0;
+const SPLIT_PAGE_SIZE = 20;
+let allSplits = [];
+
+function renderSplitShipments(page) {
+  if (page !== undefined) splitPage = page;
+
+  // Group by custPO, find those with >1 unique warehouse
+  const byPO = {};
+  CONFIRMATIONS.forEach(c => {
+    const key = `${c.custCode}::${c.custPO}`;
+    if (!byPO[key]) byPO[key] = [];
+    byPO[key].push(c);
+  });
+
+  allSplits = Object.entries(byPO)
+    .filter(([, orders]) => new Set(orders.map(o=>o.warehouse)).size > 1)
+    .sort((a,b) => b[1].length - a[1].length);
+
+  const badge = document.getElementById('splitBadge');
+  badge.textContent = allSplits.length ? `(${allSplits.length} found)` : '(none found)';
+
+  if (!allSplits.length) {
+    document.getElementById('splitShipmentsList').innerHTML =
+      '<p style="color:var(--muted);font-size:.85rem;padding:8px 0">No split shipments detected in current data.</p>';
+    return;
+  }
+
+  const totalPages = Math.ceil(allSplits.length / SPLIT_PAGE_SIZE);
+  splitPage = Math.max(0, Math.min(splitPage, totalPages - 1));
+  const pageSlice = allSplits.slice(splitPage * SPLIT_PAGE_SIZE, (splitPage + 1) * SPLIT_PAGE_SIZE);
+
+  const paginationHTML = totalPages > 1 ? `
+    <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:14px;flex-wrap:wrap">
+      <button onclick="renderSplitShipments(0)" ${splitPage===0?'disabled':''} style="padding:4px 10px;border:1px solid var(--border);border-radius:5px;background:var(--card);cursor:pointer;font-size:.8rem">«</button>
+      <button onclick="renderSplitShipments(${splitPage-1})" ${splitPage===0?'disabled':''} style="padding:4px 10px;border:1px solid var(--border);border-radius:5px;background:var(--card);cursor:pointer;font-size:.8rem">‹</button>
+      <span style="font-size:.82rem;color:var(--muted)">Page ${splitPage+1} of ${totalPages} &nbsp;·&nbsp; ${allSplits.length} total</span>
+      <button onclick="renderSplitShipments(${splitPage+1})" ${splitPage===totalPages-1?'disabled':''} style="padding:4px 10px;border:1px solid var(--border);border-radius:5px;background:var(--card);cursor:pointer;font-size:.8rem">›</button>
+      <button onclick="renderSplitShipments(${totalPages-1})" ${splitPage===totalPages-1?'disabled':''} style="padding:4px 10px;border:1px solid var(--border);border-radius:5px;background:var(--card);cursor:pointer;font-size:.8rem">»</button>
+    </div>` : '';
+
+  const cardsHTML = pageSlice.map(([key, orders]) => {
+    const warehouses = [...new Set(orders.map(o=>o.warehouse))];
+    const totalVal   = orders.reduce((s,o)=>s+o.total,0);
+    const cust       = orders[0];
+    const id = 'split-' + key.replace(/[^a-z0-9]/gi,'_');
+    return `
+      <div class="split-card">
+        <div class="split-card-header" onclick="toggleSplitCard('${id}')">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            ${custBadge(cust.custCode)}
+            <strong style="font-size:.88rem">PO ${cust.custPO}</strong>
+            <span style="font-size:.8rem;color:var(--muted)">${orders.length} order${orders.length>1?'s':''} &bull; ${warehouses.length} warehouses</span>
+            <span style="font-size:.8rem;color:var(--muted)">${warehouses.map(w=>`<code>${w}</code>`).join(' + ')}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:14px">
+            <span style="font-weight:700;color:var(--green)">${fmt$(totalVal)}</span>
+            <span style="font-size:.75rem;color:var(--muted)">▼ Details</span>
+          </div>
+        </div>
+        <div class="split-card-body" id="${id}">
+          <table style="width:100%;border-collapse:collapse;font-size:.84rem">
+            <thead><tr style="background:#f0f4f8">
+              <th style="padding:7px 12px;text-align:left;font-weight:600;color:var(--brand)">SO #</th>
+              <th style="padding:7px 12px;text-align:left;font-weight:600;color:var(--brand)">Warehouse</th>
+              <th style="padding:7px 12px;text-align:left;font-weight:600;color:var(--brand)">Ship Date</th>
+              <th style="padding:7px 12px;text-align:center;font-weight:600;color:var(--brand)">Days to Ship</th>
+              <th style="padding:7px 12px;text-align:left;font-weight:600;color:var(--brand)">Ship To</th>
+              <th style="padding:7px 12px;text-align:right;font-weight:600;color:var(--brand)">Value</th>
+            </tr></thead>
+            <tbody>
+              ${orders.map(o=>`
+                <tr style="border-bottom:1px solid var(--border)">
+                  <td style="padding:7px 12px"><strong>${o.soNumber}</strong></td>
+                  <td style="padding:7px 12px"><code style="font-size:.8rem">${o.warehouse||'—'}</code></td>
+                  <td style="padding:7px 12px">${fmtDate(o.shipDate)}</td>
+                  <td style="padding:7px 12px;text-align:center">${daysPill(daysToShip(o))}</td>
+                  <td style="padding:7px 12px;font-size:.8rem;color:var(--muted)">${(o.shipTo||'').split('\n')[0]}</td>
+                  <td style="padding:7px 12px;text-align:right;font-weight:600;color:var(--green)">${fmt$(o.total)}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('splitShipmentsList').innerHTML = cardsHTML + paginationHTML;
+}
+
+function toggleSplitCard(id) {
+  const body = document.getElementById(id);
+  if (body) body.classList.toggle('open');
+}
+
+// ════════════════════════════════════════════
+//  TN WAREHOUSE RECURRING SKUs
+// ════════════════════════════════════════════
+let TN_SKUS = [];
+let tnSortCol = 'po_count';
+let tnSortDir = -1; // -1 = desc
+
+function buildTNSkus() {
+  // Find custPOs that span multiple warehouses
+  const byPO = {};
+  CONFIRMATIONS.forEach(c => {
+    const key = `${c.custCode}::${c.custPO}`;
+    if (!byPO[key]) byPO[key] = [];
+    byPO[key].push(c);
+  });
+  const splitPOs = new Set(
+    Object.entries(byPO)
+      .filter(([, orders]) => new Set(orders.map(o => o.warehouse)).size > 1)
+      .map(([key]) => key)
+  );
+
+  // Gather TN line items from split-shipment orders
+  const skuMap = {};
+  CONFIRMATIONS.forEach(c => {
+    if (c.warehouse !== '301:TN') return;
+    const key = `${c.custCode}::${c.custPO}`;
+    if (!splitPOs.has(key)) return;
+    (c.lines || []).forEach(li => {
+      if (!li.item || li.item.toLowerCase().includes('volume')) return;
+      // Normalize item code: strip trailing (XXXXXXX) to merge variants
+      const baseItem = li.item.replace(/\s*\(\d+\)$/, '').trim();
+      if (!skuMap[baseItem]) skuMap[baseItem] = { item: baseItem, desc: li.desc || '', total_qty: 0, pos: new Set(), sos: new Set(), last_seen: '' };
+      const s = skuMap[baseItem];
+      s.total_qty += (li.qty || 0);
+      s.pos.add(c.custPO);
+      s.sos.add(c.soNumber);
+      if (!s.last_seen || c.orderDate > s.last_seen) s.last_seen = c.orderDate;
+    });
+  });
+
+  TN_SKUS = Object.values(skuMap).map(s => ({
+    item: s.item,
+    desc: s.desc,
+    total_qty: Math.round(s.total_qty),
+    po_count: s.pos.size,
+    so_count: s.sos.size,
+    last_seen: s.last_seen
+  }));
+
+  const badge = document.getElementById('tnSkuBadge');
+  if (badge) badge.textContent = `(${TN_SKUS.length} unique SKUs across ${splitPOs.size} split POs)`;
+}
+
+function sortTNSkus(col) {
+  if (tnSortCol === col) { tnSortDir *= -1; }
+  else { tnSortCol = col; tnSortDir = col === 'item' || col === 'desc' || col === 'last_seen' ? 1 : -1; }
+  // update sort icons
+  ['item','desc','po_count','so_count','total_qty','last_seen'].forEach(c => {
+    const el = document.getElementById('tnSort_' + c);
+    if (el) el.textContent = c === tnSortCol ? (tnSortDir === -1 ? '↓' : '↑') : '↕';
+  });
+  renderTNSkus();
+}
+
+function renderTNSkus() {
+  const q = (document.getElementById('tnSkuSearch')?.value || '').toLowerCase();
+  let rows = TN_SKUS.filter(r =>
+    !q || r.item.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q)
+  );
+  rows.sort((a, b) => {
+    const av = a[tnSortCol] ?? '', bv = b[tnSortCol] ?? '';
+    if (typeof av === 'number') return tnSortDir * (av - bv);
+    return tnSortDir * String(av).localeCompare(String(bv));
+  });
+
+  const countEl = document.getElementById('tnSkuCount');
+  if (countEl) countEl.textContent = `Showing ${rows.length} SKU${rows.length !== 1 ? 's' : ''}`;
+
+  const tbody = document.getElementById('tnSkuBody');
+  if (!tbody) return;
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="padding:14px;color:var(--muted);text-align:center">No matching SKUs.</td></tr>';
+    return;
+  }
+  const maxPO = Math.max(...rows.map(r => r.po_count));
+  tbody.innerHTML = rows.map((r, i) => {
+    const barW = Math.round((r.po_count / maxPO) * 80);
+    const heat = r.po_count >= 20 ? 'var(--red)' : r.po_count >= 10 ? 'var(--accent)' : 'var(--green)';
+    return `<tr style="background:${i%2===0?'var(--row-alt)':'var(--card)'}">
+      <td style="padding:7px 12px;font-family:monospace;font-size:.8rem;font-weight:600">${r.item}</td>
+      <td style="padding:7px 12px;font-size:.83rem">${r.desc}</td>
+      <td style="padding:7px 12px;text-align:right">
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px">
+          <div style="width:80px;background:#e3edf8;border-radius:4px;height:8px;overflow:hidden">
+            <div style="width:${barW}px;height:8px;background:${heat};border-radius:4px"></div>
+          </div>
+          <strong style="color:${heat};min-width:22px;text-align:right">${r.po_count}</strong>
+        </div>
+      </td>
+      <td style="padding:7px 12px;text-align:right">${r.so_count}</td>
+      <td style="padding:7px 12px;text-align:right">${r.total_qty}</td>
+      <td style="padding:7px 12px;text-align:right;font-size:.8rem;color:var(--muted)">${r.last_seen ? fmtDate(r.last_seen) : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════
+//  TABS
+// ════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  event.target.classList.add('active');
+  // Tab-specific re-renders when becoming visible
+  if (name === 'shipping') renderWarehouseSection();
+  if (name === 'home')     renderHomeTab();
+  if (name === 'daily')    updateDailyChart();
+}
+
+// ════════════════════════════════════════════
+//  REFRESH / SERVER INTEGRATION
+// ════════════════════════════════════════════
+const SERVER = '';
+
+async function checkServer() {
+  try {
+    const res = await fetch(`${SERVER}/api/headers`, { signal: AbortSignal.timeout(1500) });
+    if (res.ok) {
+      setServerStatus(true);
+      const data = await res.json();
+      if (data && data.length > 0) loadNewData(data);
+    }
+  } catch {
+    setServerStatus(false);
+  }
+}
+
+function setServerStatus(live) {
+  const dot = document.getElementById('serverDot');
+  const lbl = document.getElementById('refreshLabel');
+  dot.className = 'server-dot ' + (live ? 'live' : 'offline');
+  dot.title = live ? 'Server live — live data enabled' : 'Server offline — showing embedded data';
+  if (!live) lbl.textContent = '🔄 Refresh';
+}
+
+async function refreshFromServer() {
+  const btn = document.getElementById('refreshBtn');
+  const lbl = document.getElementById('refreshLabel');
+  btn.disabled = true;
+  btn.className = '';
+  lbl.textContent = '⏳ Scanning PDFs…';
+
+  try {
+    // Step 1: fetch email PDFs + incremental PDF scan
+    lbl.textContent = '📧 Checking email…';
+    const scanRes = await fetch(`${SERVER}/api/scan`, { signal: AbortSignal.timeout(300000) });
+    if (!scanRes.ok) throw new Error(`Scan failed: ${scanRes.status}`);
+    const stats = await scanRes.json();
+
+    // Step 2: load updated headers (no line items — light payload)
+    lbl.textContent = '⏳ Loading data…';
+    const hdrsRes = await fetch(`${SERVER}/api/headers`, { signal: AbortSignal.timeout(10000) });
+    if (!hdrsRes.ok) throw new Error(`Headers failed: ${hdrsRes.status}`);
+    const data = await hdrsRes.json();
+
+    if (!data || data.length === 0) throw new Error('No confirmations in database');
+
+    loadNewData(data);
+    setServerStatus(true);
+    btn.className = 'success';
+    const newPart   = stats.new        ? ` +${stats.new} new`           : '';
+    const emailPart = stats.email_new  ? ` (${stats.email_new} 📧)`     : '';
+    lbl.textContent = `✓ ${stats.total} orders${newPart}${emailPart}`;
+    setTimeout(() => { btn.disabled = false; btn.className = ''; lbl.textContent = '🔄 Refresh'; }, 4000);
+
+  } catch (err) {
+    btn.className = 'error';
+    setServerStatus(false);
+    const isOffline = err.name === 'TimeoutError' || err.message.includes('Failed to fetch');
+    lbl.textContent = isOffline ? '⚠ Server offline' : `❌ ${err.message.slice(0,40)}`;
+    setTimeout(() => { btn.disabled = false; btn.className = ''; lbl.textContent = '🔄 Refresh'; }, 5000);
+  }
+}
+
+function loadNewData(headers) {
+  if (!headers || !headers.length) return;
+  // Preserve cached line items so already-expanded rows don't lose detail
+  const linesCache = new Map(CONFIRMATIONS.map(c => [c.soNumber, c.lines]));
+  const prev = CONFIRMATIONS.length;
+  CONFIRMATIONS.length = 0;
+  headers.forEach(h => {
+    h.lines = linesCache.get(h.soNumber) || h.lines || [];
+    CONFIRMATIONS.push(h);
+  });
+  CONFIRMATIONS.sort((a,b) => b.orderDate.localeCompare(a.orderDate));
+  populateFilters();
+  populateDailyYears();
+  renderKPIs(CONFIRMATIONS);
+  applyFilters();
+  initCustomerCharts();
+  renderShippingTab();
+  renderHomeTab();
+}
+</script>
+
+</body>
+</html>
